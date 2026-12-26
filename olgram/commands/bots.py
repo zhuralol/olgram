@@ -1,16 +1,19 @@
 """
 Здесь работа с ботами на первом уровне вложенности: список ботов, добавление ботов
 """
-from aiogram import types, Bot as AioBot
-from aiogram.dispatcher import FSMContext
-from aiogram.utils.exceptions import Unauthorized, TelegramAPIError
+from aiogram import F, types, Bot as AioBot
+from aiogram.exceptions import TelegramAPIError
+from aiogram.filters import Command, StateFilter
+from aiogram.fsm.context import FSMContext
+from aiogram.utils.token import TokenValidationError
 from tortoise.exceptions import IntegrityError
 import re
 from textwrap import dedent
 
 from olgram.models.models import Bot, User
 from olgram.settings import OlgramSettings, BotSettings
-from olgram.commands.menu import send_bots_menu
+from olgram.commands.menu import TEXT_BUT_NOT_COMMAND, send_bots_menu
+from server.errors import is_unreachable
 from server.server import register_token
 from locales.locale import _
 
@@ -24,7 +27,7 @@ logger = logging.getLogger(__name__)
 token_pattern = r'[0-9]{8,10}:[a-zA-Z0-9_-]{35}'
 
 
-@dp.message_handler(commands=["mybots"], state="*")
+@dp.message(F.text, Command("mybots", ignore_case=True))
 async def my_bots(message: types.Message, state: FSMContext):
     """
     Команда /mybots (список ботов)
@@ -32,7 +35,7 @@ async def my_bots(message: types.Message, state: FSMContext):
     return await send_bots_menu(message.chat.id, message.from_user.id)
 
 
-@dp.message_handler(commands=["addbot"], state="*")
+@dp.message(F.text, Command("addbot", ignore_case=True))
 async def add_bot(message: types.Message, state: FSMContext):
     """
     Команда /addbot (добавить бота)
@@ -59,7 +62,7 @@ async def add_bot(message: types.Message, state: FSMContext):
     await state.set_state("add_bot")
 
 
-@dp.message_handler(state="add_bot", content_types="text", regexp="^[^/].+")  # Not command
+@dp.message(StateFilter("add_bot"), TEXT_BUT_NOT_COMMAND)
 async def bot_added(message: types.Message, state: FSMContext):
     """
     Пользователь добавляет бота и мы ждём от него токен
@@ -94,14 +97,13 @@ async def bot_added(message: types.Message, state: FSMContext):
     token = token[0]
 
     try:
-        test_bot = AioBot(token)
-        test_bot_info = await test_bot.get_me()
-        await test_bot.session.close()
-    except ValueError:
+        async with AioBot(token) as test_bot:
+            test_bot_info = await test_bot.get_me()
+    except TokenValidationError:
         return await on_invalid_token()
-    except Unauthorized:
-        return await on_dummy_token()
-    except TelegramAPIError:
+    except TelegramAPIError as err:
+        if is_unreachable(err):
+            return await on_dummy_token()
         return await on_unknown_error()
 
     if token == BotSettings.token():
@@ -120,4 +122,4 @@ async def bot_added(message: types.Message, state: FSMContext):
         return await on_unknown_error()
 
     await message.answer(_("Бот добавлен! Список ваших ботов: /mybots"))
-    await state.reset_state()
+    await state.clear()

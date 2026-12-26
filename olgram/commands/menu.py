@@ -1,22 +1,32 @@
 import logging
+import re
 from io import BytesIO
-from olgram.router import dp
+from olgram.router import bot as olgram_bot, dp
 from datetime import datetime, timedelta, timezone
-from aiogram import types, Bot as AioBot
+from aiogram import F, types
 from olgram.models.models import Bot, User, DefaultAnswer, BotStartMessage, BotSecondMessage
-from aiogram.dispatcher import FSMContext
-from aiogram.utils.callback_data import CallbackData
+from aiogram.filters import StateFilter
+from aiogram.fsm.context import FSMContext
 from textwrap import dedent
+from olgram.utils.callback import MenuCallback, menu_data
+from olgram.utils.keyboard import Keyboard
 from olgram.utils.mix import edit_or_create, button_text_limit, wrap, send_stored_message
 from olgram.commands import bot_actions
+from server.errors import describe
 from locales.locale import _
 
 import typing as ty
 
 
-menu_callback = CallbackData('menu', 'level', 'bot_id', 'operation', 'chat')
-
 empty = "0"
+
+
+def _matches(pattern: str):
+    """Фильтр: выражение ищется в каждой строке текста"""
+    return F.text.regexp(re.compile(pattern, re.IGNORECASE | re.MULTILINE), mode="search")
+
+
+TEXT_BUT_NOT_COMMAND = _matches("^[^/].+")
 
 
 async def send_bots_menu(chat_id: int, user_id: int, call=None):
@@ -30,55 +40,55 @@ async def send_bots_menu(chat_id: int, user_id: int, call=None):
     user = await User.get_or_none(telegram_id=user_id)
     bots = await Bot.filter(owner=user)
     if not bots:
-        await AioBot.get_current().send_message(chat_id, dedent(_("""
+        await olgram_bot.send_message(chat_id, dedent(_("""
         У вас нет добавленных ботов.
 
         Отправьте команду /addbot, чтобы добавить бот.
         """)))
         return
 
-    keyboard = types.InlineKeyboardMarkup(row_width=2)
+    keyboard = Keyboard(row_width=2)
     for bot in bots:
         keyboard.insert(
             types.InlineKeyboardButton(text="@" + bot.name,
-                                       callback_data=menu_callback.new(level=1, bot_id=bot.id, operation=empty,
-                                                                       chat=empty))
+                                       callback_data=menu_data(level=1, bot_id=bot.id, operation=empty,
+                                                               chat=empty))
         )
 
     text = _("Ваши боты")
     if call:
-        await edit_or_create(call, text, keyboard)
+        await edit_or_create(call, text, keyboard.markup())
     else:
-        await AioBot.get_current().send_message(chat_id, text, reply_markup=keyboard)
+        await olgram_bot.send_message(chat_id, text, reply_markup=keyboard.markup())
 
 
 async def send_chats_menu(bot: Bot, call: types.CallbackQuery):
     await call.answer()
-    keyboard = types.InlineKeyboardMarkup(row_width=2)
+    keyboard = Keyboard(row_width=2)
 
     chats = await bot.group_chats.all()
 
     for chat in chats:
         keyboard.insert(
             types.InlineKeyboardButton(text=button_text_limit(chat.name),
-                                       callback_data=menu_callback.new(level=3, bot_id=bot.id, operation="chat",
-                                                                       chat=chat.id))
+                                       callback_data=menu_data(level=3, bot_id=bot.id, operation="chat",
+                                                               chat=chat.id))
         )
     if chats:
         keyboard.insert(
             types.InlineKeyboardButton(text=_("Личные сообщения"),
-                                       callback_data=menu_callback.new(level=3, bot_id=bot.id, operation="chat",
-                                                                       chat="personal"))
+                                       callback_data=menu_data(level=3, bot_id=bot.id, operation="chat",
+                                                               chat="personal"))
         )
         keyboard.insert(
             types.InlineKeyboardButton(text=_("❗️ Выйти из всех чатов"),
-                                       callback_data=menu_callback.new(level=3, bot_id=bot.id, operation="chat",
-                                                                       chat="leave"))
+                                       callback_data=menu_data(level=3, bot_id=bot.id, operation="chat",
+                                                               chat="leave"))
         )
     keyboard.insert(
         types.InlineKeyboardButton(text=_("<< Назад"),
-                                   callback_data=menu_callback.new(level=1, bot_id=bot.id, operation=empty,
-                                                                   chat=empty))
+                                   callback_data=menu_data(level=1, bot_id=bot.id, operation=empty,
+                                                           chat=empty))
     )
 
     if not chats:
@@ -94,46 +104,46 @@ async def send_chats_menu(bot: Bot, call: types.CallbackQuery):
         Выберите чат, куда бот будет пересылать сообщения.
         """)).format(bot.name)
 
-    await edit_or_create(call, text, keyboard)
+    await edit_or_create(call, text, keyboard.markup())
 
 
 async def send_bot_menu(bot: Bot, call: types.CallbackQuery):
     await call.answer()
-    keyboard = types.InlineKeyboardMarkup(row_width=2)
+    keyboard = Keyboard(row_width=2)
     keyboard.insert(
         types.InlineKeyboardButton(text=_("Текст"),
-                                   callback_data=menu_callback.new(level=2, bot_id=bot.id, operation="text",
-                                                                   chat=empty))
+                                   callback_data=menu_data(level=2, bot_id=bot.id, operation="text",
+                                                           chat=empty))
     )
     keyboard.insert(
         types.InlineKeyboardButton(text=_("Чат"),
-                                   callback_data=menu_callback.new(level=2, bot_id=bot.id, operation="chat",
-                                                                   chat=empty))
+                                   callback_data=menu_data(level=2, bot_id=bot.id, operation="chat",
+                                                           chat=empty))
     )
     keyboard.insert(
         types.InlineKeyboardButton(text=_("Удалить бот"),
-                                   callback_data=menu_callback.new(level=2, bot_id=bot.id, operation="delete",
-                                                                   chat=empty))
+                                   callback_data=menu_data(level=2, bot_id=bot.id, operation="delete",
+                                                           chat=empty))
     )
     keyboard.insert(
         types.InlineKeyboardButton(text=_("Статистика"),
-                                   callback_data=menu_callback.new(level=2, bot_id=bot.id, operation="stat",
-                                                                   chat=empty))
+                                   callback_data=menu_data(level=2, bot_id=bot.id, operation="stat",
+                                                           chat=empty))
     )
     keyboard.insert(
         types.InlineKeyboardButton(text=_("<< Назад"),
-                                   callback_data=menu_callback.new(level=0, bot_id=empty, operation=empty, chat=empty))
+                                   callback_data=menu_data(level=0, bot_id=empty, operation=empty, chat=empty))
     )
     keyboard.insert(
         types.InlineKeyboardButton(text=_("Опции"),
-                                   callback_data=menu_callback.new(level=2, bot_id=bot.id, operation="settings",
-                                                                   chat=empty))
+                                   callback_data=menu_data(level=2, bot_id=bot.id, operation="settings",
+                                                           chat=empty))
     )
     if bot.enable_mailing:
         keyboard.insert(
             types.InlineKeyboardButton(text=_("Рассылка"),
-                                       callback_data=menu_callback.new(level=2, bot_id=bot.id, operation="go_mailing",
-                                                                       chat=empty))
+                                       callback_data=menu_data(level=2, bot_id=bot.id, operation="go_mailing",
+                                                               chat=empty))
         )
 
     await edit_or_create(call, dedent(_("""
@@ -141,80 +151,80 @@ async def send_bot_menu(bot: Bot, call: types.CallbackQuery):
 
     Если у вас возникли вопросы по настройке бота, то посмотрите нашу справку /help или напишите нам
     @civsocit_feedback_bot
-    """)).format(bot.name), reply_markup=keyboard)
+    """)).format(bot.name), reply_markup=keyboard.markup())
 
 
 async def send_bot_delete_menu(bot: Bot, call: types.CallbackQuery):
     await call.answer()
-    keyboard = types.InlineKeyboardMarkup(row_width=2)
+    keyboard = Keyboard(row_width=2)
     keyboard.insert(
         types.InlineKeyboardButton(text=_("Да, удалить бот"),
-                                   callback_data=menu_callback.new(level=3, bot_id=bot.id, operation="delete_yes",
-                                                                   chat=empty))
+                                   callback_data=menu_data(level=3, bot_id=bot.id, operation="delete_yes",
+                                                           chat=empty))
     )
     keyboard.insert(
         types.InlineKeyboardButton(text=_("<< Назад"),
-                                   callback_data=menu_callback.new(level=1, bot_id=bot.id, operation=empty, chat=empty))
+                                   callback_data=menu_data(level=1, bot_id=bot.id, operation=empty, chat=empty))
     )
 
     await edit_or_create(call, dedent(_("""
     Вы уверены, что хотите удалить бота @{0}?
-    """)).format(bot.name), reply_markup=keyboard)
+    """)).format(bot.name), reply_markup=keyboard.markup())
 
 
 async def send_bot_settings_menu(bot: Bot, call: types.CallbackQuery):
     await call.answer()
-    keyboard = types.InlineKeyboardMarkup(row_width=2)
+    keyboard = Keyboard(row_width=2)
     keyboard.insert(
         types.InlineKeyboardButton(text=_("Потоки сообщений"),
-                                   callback_data=menu_callback.new(level=3, bot_id=bot.id, operation="threads",
-                                                                   chat=empty))
+                                   callback_data=menu_data(level=3, bot_id=bot.id, operation="threads",
+                                                           chat=empty))
     )
     keyboard.insert(
         types.InlineKeyboardButton(text=_("Данные пользователя"),
-                                   callback_data=menu_callback.new(level=3, bot_id=bot.id, operation="additional_info",
-                                                                   chat=empty))
+                                   callback_data=menu_data(level=3, bot_id=bot.id, operation="additional_info",
+                                                           chat=empty))
     )
     keyboard.insert(
         types.InlineKeyboardButton(text=_("Антифлуд"),
-                                   callback_data=menu_callback.new(level=3, bot_id=bot.id, operation="antiflood",
-                                                                   chat=empty))
+                                   callback_data=menu_data(level=3, bot_id=bot.id, operation="antiflood",
+                                                           chat=empty))
     )
     keyboard.insert(
         types.InlineKeyboardButton(text=_("Автоответчик всегда"),
-                                   callback_data=menu_callback.new(level=3, bot_id=bot.id,
-                                                                   operation="always_second_message",
-                                                                   chat=empty))
+                                   callback_data=menu_data(level=3, bot_id=bot.id,
+                                                           operation="always_second_message",
+                                                           chat=empty))
     )
     keyboard.insert(
         types.InlineKeyboardButton(text=_("Рассылка"),
-                                   callback_data=menu_callback.new(level=3, bot_id=bot.id, operation="mailing",
-                                                                   chat=empty))
+                                   callback_data=menu_data(level=3, bot_id=bot.id, operation="mailing",
+                                                           chat=empty))
     )
     keyboard.insert(
         types.InlineKeyboardButton(text=_("Прерывать поток"),
-                                   callback_data=menu_callback.new(level=3, bot_id=bot.id,
-                                                                   operation="thread_interrupt",
-                                                                   chat=empty))
+                                   callback_data=menu_data(level=3, bot_id=bot.id,
+                                                           operation="thread_interrupt",
+                                                           chat=empty))
     )
     keyboard.insert(
         types.InlineKeyboardButton(text=_("Теги"),
-                                   callback_data=menu_callback.new(level=3, bot_id=bot.id,
-                                                                   operation="tags",
-                                                                   chat=empty))
+                                   callback_data=menu_data(level=3, bot_id=bot.id,
+                                                           operation="tags",
+                                                           chat=empty))
     )
     is_promo = await bot.is_promo()
     if is_promo:
         keyboard.insert(
             types.InlineKeyboardButton(text=_("Olgram подпись"),
-                                       callback_data=menu_callback.new(level=3, bot_id=bot.id, operation="olgram_text",
-                                                                       chat=empty))
+                                       callback_data=menu_data(level=3, bot_id=bot.id, operation="olgram_text",
+                                                               chat=empty))
         )
 
     keyboard.insert(
         types.InlineKeyboardButton(text=_("<< Назад"),
-                                   callback_data=menu_callback.new(level=1, bot_id=bot.id, operation=empty,
-                                                                   chat=empty))
+                                   callback_data=menu_data(level=1, bot_id=bot.id, operation=empty,
+                                                           chat=empty))
     )
 
     thread_turn = _("включены") if bot.enable_threads else _("выключены")
@@ -232,14 +242,14 @@ async def send_bot_settings_menu(bot: Bot, call: types.CallbackQuery):
     <a href="https://olgrambot.readthedocs.io/ru/latest/options.html#thread_interrupt">Прерывать поток</a>: <b>{4}</b>
     <a href="https://olgrambot.readthedocs.io/ru/latest/options.html#mailing">Рассылка</a>: <b>{5}</b>
     Теги: <b>{6}</b>
-    """)).format(thread_turn, info_turn, antiflood_turn, enable_always_second_message, thread_interrupt,
+    """)).format(thread_turn, info_turn, antiflood_turn, enable_always_second_message, thread_interrupt,  # noqa: E501
                  mailing_turn, tags_turn)
 
     if is_promo:
         olgram_turn = _("включена") if bot.enable_olgram_text else _("выключена")
         text += _("Olgram подпись: <b>{0}</b>").format(olgram_turn)
 
-    await edit_or_create(call, text, reply_markup=keyboard, parse_mode="HTML")
+    await edit_or_create(call, text, reply_markup=keyboard.markup(), parse_mode="HTML")
 
 
 languages = {
@@ -257,30 +267,29 @@ async def send_bot_text_menu(bot: Bot, call: ty.Optional[types.CallbackQuery] = 
     if call:
         await call.answer()
 
-    async with state.proxy() as proxy:
-        lang = proxy.get("lang", "none")
+    lang = (await state.get_data()).get("lang", "none")
 
     prepared_languages = {ln.locale: ln.text for ln in await bot.start_texts}
 
-    keyboard = types.InlineKeyboardMarkup(row_width=2)
+    keyboard = Keyboard(row_width=2)
     keyboard.insert(
         types.InlineKeyboardButton(text=_("<< Завершить редактирование"),
-                                   callback_data=menu_callback.new(level=1, bot_id=bot.id, operation=empty, chat=empty))
+                                   callback_data=menu_data(level=1, bot_id=bot.id, operation=empty, chat=empty))
     )
     keyboard.insert(
         types.InlineKeyboardButton(text=_("Автоответчик"),
-                                   callback_data=menu_callback.new(level=3, bot_id=bot.id, operation="next_text",
-                                                                   chat=empty))
+                                   callback_data=menu_data(level=3, bot_id=bot.id, operation="next_text",
+                                                           chat=empty))
     )
     keyboard.row(
         types.InlineKeyboardButton(text=_("Сбросить текст"),
-                                   callback_data=menu_callback.new(level=3, bot_id=bot.id, operation="reset_text",
-                                                                   chat=empty))
+                                   callback_data=menu_data(level=3, bot_id=bot.id, operation="reset_text",
+                                                           chat=empty))
     )
     keyboard.add(
         types.InlineKeyboardButton(text=("🟢 " if lang == "none" else "") + _("[все языки]"),
-                                   callback_data=menu_callback.new(level=3, bot_id=bot.id,
-                                                                   operation="slang_none", chat=empty))
+                                   callback_data=menu_data(level=3, bot_id=bot.id,
+                                                           operation="slang_none", chat=empty))
     )
     for code, name in languages.items():
         prefix = ""
@@ -290,9 +299,9 @@ async def send_bot_text_menu(bot: Bot, call: ty.Optional[types.CallbackQuery] = 
             prefix = "✔️ "
         keyboard.insert(
             types.InlineKeyboardButton(text=prefix + name,
-                                       callback_data=menu_callback.new(level=3, bot_id=bot.id,
-                                                                       operation=f"slang_{code}",
-                                                                       chat=empty))
+                                       callback_data=menu_data(level=3, bot_id=bot.id,
+                                                               operation=f"slang_{code}",
+                                                               chat=empty))
         )
 
     text = dedent(_("""
@@ -307,19 +316,19 @@ async def send_bot_text_menu(bot: Bot, call: ty.Optional[types.CallbackQuery] = 
                        prepared_languages.get(lang, bot.start_text),
                        _(" (для языка {0})").format(languages[lang]) if lang != "none" else "")
     if call:
-        await edit_or_create(call, text, keyboard, parse_mode="HTML")
+        await edit_or_create(call, text, keyboard.markup(), parse_mode="HTML")
     else:
-        await AioBot.get_current().send_message(chat_id, text, reply_markup=keyboard, parse_mode="HTML")
+        await olgram_bot.send_message(chat_id, text, reply_markup=keyboard.markup(), parse_mode="HTML")
 
 
 async def send_bot_mailing_menu(bot: Bot, call: ty.Optional[types.CallbackQuery] = None,
                                 chat_id: ty.Optional[int] = None):
     if call:
         await call.answer()
-    keyboard = types.InlineKeyboardMarkup(row_width=1)
+    keyboard = Keyboard(row_width=1)
     keyboard.insert(
         types.InlineKeyboardButton(text=_("<< Отменить рассылку"),
-                                   callback_data=menu_callback.new(level=1, bot_id=bot.id, operation=empty, chat=empty))
+                                   callback_data=menu_data(level=1, bot_id=bot.id, operation=empty, chat=empty))
     )
 
     text = dedent(_("""
@@ -328,81 +337,87 @@ async def send_bot_mailing_menu(bot: Bot, call: ty.Optional[types.CallbackQuery]
     Учтите, что
     1. Рассылается только одно сообщение за раз (в т.ч. только одна картинка)
     2. Когда рассылка запущена, её нельзя отменить 
-    """))
+    """))  # noqa: W291
     text = text.format(bot.name, len(await bot.mailing_users))
     if call:
-        await edit_or_create(call, text, keyboard, parse_mode="HTML")
+        await edit_or_create(call, text, keyboard.markup(), parse_mode="HTML")
     else:
-        await AioBot.get_current().send_message(chat_id, text, reply_markup=keyboard, parse_mode="HTML")
+        await olgram_bot.send_message(chat_id, text, reply_markup=keyboard.markup(), parse_mode="HTML")
 
 
-@dp.message_handler(state="wait_mailing_text",
-                    content_types=[types.ContentType.TEXT,
-                                   types.ContentType.LOCATION,
-                                   types.ContentType.DOCUMENT,
-                                   types.ContentType.PHOTO,
-                                   types.ContentType.AUDIO,
-                                   types.ContentType.VIDEO])  # TODO: not command
+@dp.message(StateFilter("wait_mailing_text"),
+            F.content_type.in_({types.ContentType.TEXT,
+                                types.ContentType.LOCATION,
+                                types.ContentType.DOCUMENT,
+                                types.ContentType.PHOTO,
+                                types.ContentType.LIVE_PHOTO,
+                                types.ContentType.AUDIO,
+                                types.ContentType.VIDEO}))  # TODO: not command
 async def mailing_text_received(message: types.Message, state: FSMContext):
-    async with state.proxy() as proxy:
-        bot_id = proxy["bot_id"]
-        proxy["mailing_content_type"] = message.content_type
+    bot_id = (await state.get_data())["bot_id"]
+    content_type = message.content_type
+    if content_type == types.ContentType.LIVE_PHOTO:
+        content_type = types.ContentType.PHOTO  # в таком сообщении есть и обычная фотография, рассылается она
+
+    mailing_data = {"mailing_content_type": content_type}
+
+    if content_type == types.ContentType.TEXT:
+        mailing_data["mailing_text"] = message.html_text
+    elif content_type == types.ContentType.LOCATION:
+        mailing_data["mailing_location"] = {"latitude": message.location.latitude,
+                                            "longitude": message.location.longitude}
+    else:
+        mailing_data["mailing_caption"] = message.caption
+
+        if content_type == types.ContentType.PHOTO:
+            obj = message.photo[-1]
+        elif content_type == types.ContentType.DOCUMENT:
+            obj = message.document
+        elif content_type == types.ContentType.AUDIO:
+            obj = message.audio
+        else:
+            obj = message.video
+        if obj.file_size and obj.file_size > 4194304:
+            await state.update_data(mailing_data)
+            return await message.answer(_("Слишком большой файл (4 Мб максимум)"))
 
         buffer = BytesIO()
+        try:
+            await olgram_bot.download(obj, buffer, timeout=5)
+        except Exception as err:
+            logging.error("Error downloading file: %s", describe(err))
+            await state.update_data(mailing_data)
+            return await message.answer(_("Не удалось загрузить файл (слишком большой размер?)"))
+        mailing_data["mailing_data"] = buffer.getvalue()
+        mailing_data["mailing_file_name"] = getattr(obj, "file_name", None)
+    preview = await send_stored_message(mailing_data, olgram_bot, message.chat.id)
+    await state.update_data(mailing_data)
 
-        if message.content_type == types.ContentType.TEXT:
-            proxy["mailing_text"] = message.html_text
-        elif message.content_type == types.ContentType.LOCATION:
-            proxy["mailing_location"] = message.location
-        elif message.content_type in (types.ContentType.PHOTO, types.ContentType.DOCUMENT, types.ContentType.AUDIO,
-                types.ContentType.VIDEO):
-            proxy["mailing_caption"] = message.caption
-
-            if message.content_type == types.ContentType.PHOTO:
-                obj = message.photo[-1]
-            elif message.content_type == types.ContentType.DOCUMENT:
-                obj = message.document
-            elif message.content_type == types.ContentType.AUDIO:
-                obj = message.audio
-            elif message.content_type == types.ContentType.VIDEO:
-                obj = message.video
-            if obj.file_size and obj.file_size > 4194304:
-                return await message.answer(_("Слишком большой файл (4 Мб максимум)"))
-
-            try:
-                await obj.download(buffer, timeout=5)
-            except Exception as err:
-                logging.error("Error downloading file")
-                logging.error(err, exc_info=True)
-                return await message.answer(_("Не удалось загрузить файл (слишком большой размер?)"))
-            proxy["mailing_data"] = buffer.getvalue()
-            proxy["mailing_file_name"] = getattr(obj, "file_name", None)
-        _message_id = await send_stored_message(proxy, AioBot.get_current(), message.chat.id)
-
-    keyboard = types.InlineKeyboardMarkup(row_width=1)
+    keyboard = Keyboard(row_width=1)
     keyboard.insert(
         types.InlineKeyboardButton(text=_("<< Отменить рассылку"),
-                                   callback_data=menu_callback.new(level=1, bot_id=bot_id, operation=empty, chat=empty))
+                                   callback_data=menu_data(level=1, bot_id=bot_id, operation=empty, chat=empty))
     )
     keyboard.insert(
         types.InlineKeyboardButton(text=_("Да, начать рассылку"),
-                                   callback_data=menu_callback.new(level=3, bot_id=bot_id, operation="go_go_mailing",
-                                                                   chat=empty))
+                                   callback_data=menu_data(level=3, bot_id=bot_id, operation="go_go_mailing",
+                                                           chat=empty))
     )
 
-    await AioBot.get_current().send_message(message.chat.id, reply_to_message_id=_message_id,
-                                            text="Вы уверены, что хотите разослать это сообщение всем пользователям?",
-                                            reply_markup=keyboard)
+    await olgram_bot.send_message(message.chat.id,
+                                  reply_parameters=types.ReplyParameters(message_id=preview.message_id),
+                                  text="Вы уверены, что хотите разослать это сообщение всем пользователям?",
+                                  reply_markup=keyboard.markup())
 
 
 async def send_bot_statistic_menu(bot: Bot, call: ty.Optional[types.CallbackQuery] = None,
                                   chat_id: ty.Optional[int] = None):
     if call:
         await call.answer()
-    keyboard = types.InlineKeyboardMarkup(row_width=2)
+    keyboard = Keyboard(row_width=2)
     keyboard.insert(
         types.InlineKeyboardButton(text=_("<< Назад"),
-                                   callback_data=menu_callback.new(level=1, bot_id=bot.id, operation=empty, chat=empty))
+                                   callback_data=menu_data(level=1, bot_id=bot.id, operation=empty, chat=empty))
     )
 
     text = dedent(_("""
@@ -415,9 +430,9 @@ async def send_bot_statistic_menu(bot: Bot, call: ty.Optional[types.CallbackQuer
     """)).format(bot.name, bot.incoming_messages_count, bot.outgoing_messages_count, len(await bot.answers),
                  len(await bot.banned_users))
     if call:
-        await edit_or_create(call, text, keyboard, parse_mode="HTML")
+        await edit_or_create(call, text, keyboard.markup(), parse_mode="HTML")
     else:
-        await AioBot.get_current().send_message(chat_id, text, reply_markup=keyboard, parse_mode="HTML")
+        await olgram_bot.send_message(chat_id, text, reply_markup=keyboard.markup(), parse_mode="HTML")
 
 
 async def send_bot_second_text_menu(bot: Bot, call: ty.Optional[types.CallbackQuery] = None,
@@ -425,35 +440,34 @@ async def send_bot_second_text_menu(bot: Bot, call: ty.Optional[types.CallbackQu
     if call:
         await call.answer()
 
-    async with state.proxy() as proxy:
-        lang = proxy.get("lang", "none")
+    lang = (await state.get_data()).get("lang", "none")
 
     prepared_languages = {ln.locale: ln.text for ln in await bot.second_texts}
 
-    keyboard = types.InlineKeyboardMarkup(row_width=2)
+    keyboard = Keyboard(row_width=2)
     keyboard.insert(
         types.InlineKeyboardButton(text=_("<< Завершить редактирование"),
-                                   callback_data=menu_callback.new(level=1, bot_id=bot.id, operation=empty, chat=empty))
+                                   callback_data=menu_data(level=1, bot_id=bot.id, operation=empty, chat=empty))
     )
     keyboard.insert(
         types.InlineKeyboardButton(text=_("Предыдущий текст"),
-                                   callback_data=menu_callback.new(level=2, bot_id=bot.id, operation="text",
-                                                                   chat=empty))
+                                   callback_data=menu_data(level=2, bot_id=bot.id, operation="text",
+                                                           chat=empty))
     )
     keyboard.insert(
         types.InlineKeyboardButton(text=_("Шаблоны ответов..."),
-                                   callback_data=menu_callback.new(level=3, bot_id=bot.id, operation="templates",
-                                                                   chat=empty))
+                                   callback_data=menu_data(level=3, bot_id=bot.id, operation="templates",
+                                                           chat=empty))
     )
     keyboard.insert(
         types.InlineKeyboardButton(text=_("Сбросить текст"),
-                                   callback_data=menu_callback.new(level=3, bot_id=bot.id,
-                                                                   operation="reset_second_text", chat=empty))
+                                   callback_data=menu_data(level=3, bot_id=bot.id,
+                                                           operation="reset_second_text", chat=empty))
     )
     keyboard.add(
         types.InlineKeyboardButton(text=("🟢 " if lang == "none" else "") + _("[все языки]"),
-                                   callback_data=menu_callback.new(level=3, bot_id=bot.id,
-                                                                   operation="alang_none", chat=empty))
+                                   callback_data=menu_data(level=3, bot_id=bot.id,
+                                                           operation="alang_none", chat=empty))
     )
     for code, name in languages.items():
         prefix = ""
@@ -463,9 +477,9 @@ async def send_bot_second_text_menu(bot: Bot, call: ty.Optional[types.CallbackQu
             prefix = "✔️ "
         keyboard.insert(
             types.InlineKeyboardButton(text=prefix + name,
-                                       callback_data=menu_callback.new(level=3, bot_id=bot.id,
-                                                                       operation=f"alang_{code}",
-                                                                       chat=empty))
+                                       callback_data=menu_data(level=3, bot_id=bot.id,
+                                                               operation=f"alang_{code}",
+                                                               chat=empty))
         )
 
     text = dedent(_("""
@@ -480,19 +494,19 @@ async def send_bot_second_text_menu(bot: Bot, call: ty.Optional[types.CallbackQu
                        prepared_languages.get(lang, bot.second_text or _("отключено")),
                        _(" (для языка {0})").format(languages[lang]) if lang != "none" else "")
     if call:
-        await edit_or_create(call, text, keyboard, parse_mode="HTML")
+        await edit_or_create(call, text, keyboard.markup(), parse_mode="HTML")
     else:
-        await AioBot.get_current().send_message(chat_id, text, reply_markup=keyboard, parse_mode="HTML")
+        await olgram_bot.send_message(chat_id, text, reply_markup=keyboard.markup(), parse_mode="HTML")
 
 
 async def send_bot_templates_menu(bot: Bot, call: ty.Optional[types.CallbackQuery] = None,
                                   chat_id: ty.Optional[int] = None):
     if call:
         await call.answer()
-    keyboard = types.InlineKeyboardMarkup(row_width=2)
+    keyboard = Keyboard(row_width=2)
     keyboard.insert(
         types.InlineKeyboardButton(text=_("<< Завершить редактирование"),
-                                   callback_data=menu_callback.new(level=1, bot_id=bot.id, operation=empty, chat=empty))
+                                   callback_data=menu_data(level=1, bot_id=bot.id, operation=empty, chat=empty))
     )
 
     text = dedent(_("""
@@ -517,16 +531,16 @@ async def send_bot_templates_menu(bot: Bot, call: ty.Optional[types.CallbackQuer
         templates_text = _("(нет шаблонов)")
     text = text.format(bot.name, templates_text)
     if call:
-        await edit_or_create(call, text, keyboard, parse_mode="HTML")
+        await edit_or_create(call, text, keyboard.markup(), parse_mode="HTML")
     else:
-        await AioBot.get_current().send_message(chat_id, text, reply_markup=keyboard, parse_mode="HTML")
+        await olgram_bot.send_message(chat_id, text, reply_markup=keyboard.markup(), parse_mode="HTML")
 
 
-@dp.message_handler(state="wait_start_text", content_types="text", regexp="^[^/].+")  # Not command
+@dp.message(StateFilter("wait_start_text"), TEXT_BUT_NOT_COMMAND)
 async def start_text_received(message: types.Message, state: FSMContext):
-    async with state.proxy() as proxy:
-        bot_id = proxy.get("bot_id")
-        lang = proxy.get("lang", "none")
+    data = await state.get_data()
+    bot_id = data.get("bot_id")
+    lang = data.get("lang", "none")
 
     bot = await Bot.get_or_none(pk=bot_id)
     if lang == "none":
@@ -542,11 +556,11 @@ async def start_text_received(message: types.Message, state: FSMContext):
     await send_bot_text_menu(bot, chat_id=message.chat.id, state=state)
 
 
-@dp.message_handler(state="wait_second_text", content_types="text", regexp="^[^/].+")  # Not command
+@dp.message(StateFilter("wait_second_text"), TEXT_BUT_NOT_COMMAND)
 async def second_text_received(message: types.Message, state: FSMContext):
-    async with state.proxy() as proxy:
-        bot_id = proxy.get("bot_id")
-        lang = proxy.get("lang", "none")
+    data = await state.get_data()
+    bot_id = data.get("bot_id")
+    lang = data.get("lang", "none")
 
     bot = await Bot.get_or_none(pk=bot_id)
     if lang == "none":
@@ -565,10 +579,9 @@ async def second_text_received(message: types.Message, state: FSMContext):
     await send_bot_second_text_menu(bot, chat_id=message.chat.id, state=state)
 
 
-@dp.message_handler(state="wait_template", content_types="text", regexp="^[^/](.+)?")  # Not command
+@dp.message(StateFilter("wait_template"), _matches("^[^/](.+)?"))  # Not command
 async def template_received(message: types.Message, state: FSMContext):
-    async with state.proxy() as proxy:
-        bot_id = proxy.get("bot_id")
+    bot_id = (await state.get_data()).get("bot_id")
     bot = await Bot.get_or_none(pk=bot_id)
 
     if message.text.isdigit():
@@ -598,26 +611,26 @@ async def template_received(message: types.Message, state: FSMContext):
     await send_bot_templates_menu(bot, chat_id=message.chat.id)
 
 
-@dp.callback_query_handler(menu_callback.filter(), state="*")
-async def callback(call: types.CallbackQuery, callback_data: dict, state: FSMContext):
-    level = callback_data.get("level")
+@dp.callback_query(MenuCallback.filter())
+async def callback(call: types.CallbackQuery, callback_data: MenuCallback, state: FSMContext):
+    level = callback_data.level
 
     if level == "0":
         return await send_bots_menu(call.message.chat.id, call.from_user.id, call)
 
-    bot_id = callback_data.get("bot_id")
+    bot_id = callback_data.bot_id
     bot = await Bot.get_or_none(id=bot_id)
     if not bot or (await bot.owner).telegram_id != call.from_user.id:
         await call.answer(_("У вас нет прав на этого бота"), show_alert=True)
         return
 
     if level == "1":
-        await state.reset_state()
+        await state.clear()
         return await send_bot_menu(bot, call)
 
-    operation = callback_data.get("operation")
+    operation = callback_data.operation
     if level == "2":
-        await state.reset_state()
+        await state.clear()
         if operation == "chat":
             return await send_chats_menu(bot, call)
         if operation == "delete":
@@ -632,13 +645,11 @@ async def callback(call: types.CallbackQuery, callback_data: dict, state: FSMCon
             if not await bot.mailing_users:
                 return await call.answer(_("Нет пользователей для рассылки"))
             await state.set_state("wait_mailing_text")
-            async with state.proxy() as proxy:
-                proxy["bot_id"] = bot.id
+            await state.update_data(bot_id=bot.id)
             return await send_bot_mailing_menu(bot, call)
         if operation == "text":
             await state.set_state("wait_start_text")
-            async with state.proxy() as proxy:
-                proxy["bot_id"] = bot.id
+            await state.update_data(bot_id=bot.id)
             return await send_bot_text_menu(bot, call, state=state)
 
     if level == "3":
@@ -649,9 +660,8 @@ async def callback(call: types.CallbackQuery, callback_data: dict, state: FSMCon
             return await send_bot_settings_menu(bot, call)
         if operation == "go_go_mailing":
             if (await state.get_state()) == "wait_mailing_text":
-                async with state.proxy() as proxy:
-                    mailing_data = dict(proxy)
-                await state.reset_state()
+                mailing_data = await state.get_data()
+                await state.clear()
 
                 if bot.last_mailing_at and bot.last_mailing_at >= datetime.now(tz=timezone.utc) - timedelta(minutes=5):
                     return await call.answer(_("Рассылка была совсем недавно, подождите немного"), show_alert=True)
@@ -664,7 +674,7 @@ async def callback(call: types.CallbackQuery, callback_data: dict, state: FSMCon
             else:
                 return await call.answer(_("Устарело, создайте новую рассылку"))
         if operation == "chat":
-            return await bot_actions.select_chat(bot, call, callback_data.get("chat"))
+            return await bot_actions.select_chat(bot, call, callback_data.chat)
         if operation == "threads":
             await bot_actions.threads(bot, call)
             return await send_bot_settings_menu(bot, call)
@@ -693,27 +703,23 @@ async def callback(call: types.CallbackQuery, callback_data: dict, state: FSMCon
             await bot_actions.reset_bot_text(bot, call, state)
             return await send_bot_text_menu(bot, call, state=state)
         if operation.startswith("slang_"):
-            async with state.proxy() as proxy:
-                lang = operation.replace("slang_", "")
-                if lang == "none" or lang in languages:
-                    proxy["lang"] = lang
+            lang = operation.replace("slang_", "")
+            if lang == "none" or lang in languages:
+                await state.update_data(lang=lang)
             return await send_bot_text_menu(bot, call, state=state)
         if operation == "next_text":
             await state.set_state("wait_second_text")
-            async with state.proxy() as proxy:
-                proxy["bot_id"] = bot.id
+            await state.update_data(bot_id=bot.id)
             return await send_bot_second_text_menu(bot, call, state=state)
         if operation.startswith("alang_"):
-            async with state.proxy() as proxy:
-                lang = operation.replace("alang_", "")
-                if lang == "none" or lang in languages:
-                    proxy["lang"] = lang
+            lang = operation.replace("alang_", "")
+            if lang == "none" or lang in languages:
+                await state.update_data(lang=lang)
             return await send_bot_second_text_menu(bot, call, state=state)
         if operation == "reset_second_text":
             await bot_actions.reset_bot_second_text(bot, call, state)
             return await send_bot_second_text_menu(bot, call, state=state)
         if operation == "templates":
             await state.set_state("wait_template")
-            async with state.proxy() as proxy:
-                proxy["bot_id"] = bot.id
+            await state.update_data(bot_id=bot.id)
             return await send_bot_templates_menu(bot, call)

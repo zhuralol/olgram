@@ -3,7 +3,7 @@ from aiogram.exceptions import (TelegramAPIError, TelegramBadRequest, TelegramFo
                                 TelegramUnauthorizedError)
 from aiogram.methods import GetMe
 
-from server.errors import is_chat_not_found, is_message_error, is_unreachable
+from server.errors import describe, is_chat_not_found, is_message_error, is_person_gone, is_unreachable
 
 MESSAGE_ERRORS = [
     "message is not modified",
@@ -50,3 +50,23 @@ def test_unreachable():
     assert is_unreachable(error(TelegramUnauthorizedError, "Unauthorized"))
     assert is_unreachable(error(TelegramForbiddenError, "Forbidden: bot was blocked by the user"))
     assert not is_unreachable(error(TelegramBadRequest, "Bad Request: chat not found"))
+
+
+def test_person_gone():
+    assert is_person_gone(error(TelegramBadRequest, "Bad Request: chat not found"))
+    assert is_person_gone(error(TelegramForbiddenError, "Forbidden: bot was blocked by the user"))
+    assert is_person_gone(error(TelegramForbiddenError, "Forbidden: user is deactivated"))
+    assert not is_person_gone(error(TelegramForbiddenError, "Forbidden: bot was kicked from the group chat"))
+    assert not is_person_gone(error(TelegramUnauthorizedError, "Unauthorized"))
+
+
+def test_description_for_the_log():
+    assert "chat not found" in describe(error(TelegramBadRequest, "Bad Request: chat not found"))
+
+    quoted = "message of " + "a person"
+    try:
+        raise ValueError(quoted)
+    except ValueError as err:
+        text = describe(err)
+    assert text.startswith("ValueError\n") and "test_description_for_the_log" in text
+    assert quoted not in text

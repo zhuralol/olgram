@@ -1,0 +1,95 @@
+"""main.py as a process: what it starts in each mode, and how it stops."""
+import asyncio
+import os
+import signal
+import sys
+import time
+from contextlib import asynccontextmanager
+
+import aiohttp
+import pytest
+from aiohttp.test_utils import unused_port
+
+from tests.support.screen import popups, sent_texts
+from tests.support.updates import callback, message, private_chat, user
+
+_SCRIPT = """
+import sys
+from tests.support.stack import redirect_telegram
+from olgram.settings import ServerSettings
+import main
+
+base_url, port, *sys.argv[1:] = sys.argv[1:]
+redirect_telegram(base_url)
+ServerSettings.app_port = classmethod(lambda cls: int(port))
+main.main()
+"""
+
+
+async def _answers(port: int) -> bool:
+    try:
+        async with aiohttp.ClientSession() as session, session.post(f"http://localhost:{port}/x") as response:
+            return response.status == 404
+    except aiohttp.ClientConnectionError:
+        return False
+
+
+async def _eventually_answers(port: int) -> None:
+    deadline = time.monotonic() + 10
+    while not await _answers(port):
+        assert time.monotonic() < deadline, "The server did not start"
+        await asyncio.sleep(0.05)
+
+
+@asynccontextmanager
+async def _running(tg, port: int, *mode: str, **environment: str):
+    process = await asyncio.create_subprocess_exec(
+        sys.executable, "-c", _SCRIPT, tg.base_url, str(port), *mode,
+        env={**os.environ, "LOGLEVEL": "ERROR", **environment},
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    try:
+        yield process
+    finally:
+        if process.returncode is None:
+            process.kill()
+            await process.wait()
+
+
+@pytest.mark.parametrize("mode, has_polling, has_server, stop_signal", [
+    ([], True, True, signal.SIGTERM),
+    ([], True, True, signal.SIGINT),
+    (["--noserver"], True, False, signal.SIGTERM),
+    (["--onlyserver"], False, True, signal.SIGTERM),
+])
+async def test_starts_and_stops(tg, database, mode, has_polling, has_server, stop_signal):
+    tg.hold("getUpdates")  # long polling: no updates yet
+    port = unused_port()
+    async with _running(tg, port, *mode) as process:
+        await tg.wait_for("setMyCommands", timeout=20)
+        if has_polling:
+            await tg.wait_for("getUpdates", timeout=10)
+        if has_server:
+            await _eventually_answers(port)
+
+        process.send_signal(stop_signal)
+        output, errors = await asyncio.wait_for(process.communicate(), timeout=10)
+
+    assert (process.returncode, errors.decode()) == (0, "")
+    assert ("Run olgram polling" in output.decode(), "Run olgram server" in output.decode()) == \
+        (has_polling, has_server)
+    assert len(tg.of("deleteWebhook")) == len(tg.of("getUpdates")) == int(has_polling)
+    assert not await _answers(port)
+
+
+async def test_admin_id_limits_access(tg, database):
+    release = tg.hold("getUpdates")
+    async with _running(tg, unused_port(), "--noserver", ADMIN_ID="1"):
+        await tg.wait_for("getUpdates", timeout=20)
+        tg.respond("getUpdates", [message(user(2), private_chat(2), "/mybots"), callback(user(2), "menu:0:0:0:0")])
+        tg.hold("getUpdates")  # the next request waits: the fake would repeat the same updates forever
+        release.set()
+        await tg.wait_for("sendMessage")
+        await tg.wait_for("answerCallbackQuery")
+
+    assert sent_texts(tg) == ["Владелец бота ограничил доступ к этому функционалу 😞"]
+    assert popups(tg) == ["Владелец бота ограничил доступ к этому функционалу😞"]

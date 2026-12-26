@@ -1,6 +1,14 @@
 import asyncio
+from tortoise import Tortoise
 from olgram.migrations.custom import migrate
 
 
+async def main():
+    try:
+        await migrate()
+    finally:
+        await Tortoise.close_connections()
+
+
 if __name__ == '__main__':
-    asyncio.get_event_loop().run_until_complete(migrate())
+    asyncio.run(main())

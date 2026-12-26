@@ -99,3 +99,15 @@ async def test_command_is_taken_as_the_text(tg, bot):
 
     await press(bot, "go_go_mailing", level=3)
     assert [call.params["text"] for call in mailed(tg, "sendMessage")] == ["/start", "/start"]
+
+
+async def test_location_is_sent_to_everyone(tg, bot):
+    await press(bot, "go_mailing", level=2)
+    await write(location={"latitude": 40.5, "longitude": 44.25})
+    await press(bot, "go_go_mailing", level=3)
+
+    [preview] = [call for call in tg.of("sendLocation") if call.token == OLGRAM_TOKEN]
+    calls = mailed(tg, "sendLocation")
+    assert sorted(call.params["chat_id"] for call in calls) == ["7", "8"]
+    assert {(call.params["latitude"], call.params["longitude"]) for call in [preview, *calls]} == {("40.5", "44.25")}
+    assert sent_texts(tg)[-1] == "Рассылка завершена, отправлено 2 сообщений"

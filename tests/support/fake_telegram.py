@@ -12,6 +12,13 @@ import aiohttp
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
+# Telegram always sends these in getMe, and newer clients require them
+_GETME_FLAGS = (
+    "can_join_groups", "can_read_all_group_messages", "supports_guest_queries", "supports_inline_queries",
+    "needs_inline_query_location", "can_connect_to_business", "has_main_web_app", "has_topics_enabled",
+    "allows_users_to_create_topics", "has_topic_sidebar", "can_manage_bots", "supports_join_request_queries",
+)
+
 
 @dataclass
 class Call:
@@ -137,7 +144,7 @@ class FakeTelegram:
     def _default_result(self, call: Call) -> object:
         bot = {"id": int(call.token.split(":")[0]), "is_bot": True, "first_name": "Bot", "username": "test_bot"}
         if call.method == "getme":
-            return bot
+            return {**bot, **dict.fromkeys(_GETME_FLAGS, False)}
         if call.method == "getfile":
             file_id = call.params["file_id"]
             return {"file_id": file_id, "file_unique_id": file_id, "file_path": file_id}

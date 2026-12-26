@@ -1,10 +1,9 @@
 """The only test file that knows the aiogram version."""
-import asyncio
 import importlib
 from contextlib import contextmanager
 
-from aiogram import Bot, Dispatcher, types
 from aiogram.client.telegram import PRODUCTION
+from aiogram.types import Update
 from aiohttp import web
 
 from server.webhook import create_app
@@ -30,11 +29,8 @@ async def feed_constructor(update: dict) -> None:
     for name in _CONSTRUCTOR_MODULES:
         importlib.import_module(f"olgram.commands.{name}")
 
-    Dispatcher.set_current(dp)
-    Bot.set_current(bot)
     try:
-        # In a task of its own, as in polling: the state filter remembers the state in a context variable
-        await asyncio.create_task(dp.process_update(types.Update(**update)))
+        await dp.feed_update(bot, Update.model_validate(update, context={"bot": bot}))
     finally:
         await bot.session.close()  # the session belongs to the event loop of the current test
 
@@ -42,7 +38,7 @@ async def feed_constructor(update: dict) -> None:
 def forget_dialogs() -> None:
     """Drop the dialog states of the Olgram bot: they live in memory, shared by all tests"""
     from olgram.router import dp
-    dp.storage.data.clear()
+    dp.storage.storage.clear()
 
 
 @contextmanager
@@ -52,8 +48,11 @@ def limited_access(admin_ids):
     from olgram.utils.permissions import AccessMiddleware
 
     middleware = AccessMiddleware(admin_ids)
-    dp.setup_middleware(middleware)
+    observers = [dp.message, dp.callback_query]
+    for observer in observers:
+        observer.middleware.register(middleware)
     try:
         yield
     finally:
-        dp.middleware.applications.remove(middleware)
+        for observer in observers:
+            observer.middleware.unregister(middleware)

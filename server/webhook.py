@@ -2,13 +2,11 @@
 import asyncio
 import json
 import logging
-import traceback
 import typing as ty
 from uuid import UUID
 
 from aiogram import Bot as AioBot
 from aiogram.client.session.aiohttp import AiohttpSession
-from aiogram.exceptions import TelegramAPIError
 from aiogram.methods import TelegramMethod
 from aiogram.types import Update
 from aiogram.utils.token import TokenValidationError
@@ -17,6 +15,7 @@ from pydantic import ValidationError
 
 from olgram.models.models import Bot
 from server.custom import build_dispatcher
+from server.errors import describe
 
 _logger = logging.getLogger(__name__)
 
@@ -87,15 +86,11 @@ class _WebhookHandler:
 
 async def _succeeds(job: ty.Coroutine, update: Update, db_bot: Bot) -> bool:
     """Wait for the job and log its failure"""
-    # The text of an exception may quote a message, so it is logged only for errors that Telegram describes
     try:
         await job
         return True
-    except TelegramAPIError as err:
-        _logger.error("Update %s of bot %s failed: %s", update.update_id, db_bot.id, err)
     except Exception as err:
-        _logger.error("Update %s of bot %s failed: %s\n%s", update.update_id, db_bot.id, type(err).__name__,
-                      "".join(traceback.format_tb(err.__traceback__)))
+        _logger.error("Update %s of bot %s failed: %s", update.update_id, db_bot.id, describe(err))
     return False
 
 

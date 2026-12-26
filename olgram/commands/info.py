@@ -2,8 +2,9 @@
 Здесь метрики
 """
 
-from aiogram import types
-from aiogram.dispatcher import FSMContext
+from aiogram import F, types
+from aiogram.filters import Command
+from aiogram.fsm.context import FSMContext
 from olgram.models import models
 
 from olgram.router import dp
@@ -11,7 +12,7 @@ from olgram.settings import OlgramSettings
 from locales.locale import _
 
 
-@dp.message_handler(commands=["info"], state="*")
+@dp.message(F.text, Command("info", ignore_case=True))
 async def info(message: types.Message, state: FSMContext):
     """
     Команда /info

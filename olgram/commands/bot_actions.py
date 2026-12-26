@@ -6,10 +6,11 @@ import logging
 from aiogram import types
 from asyncio import sleep
 from datetime import datetime
-from olgram.utils.mix import send_stored_message
-from aiogram.utils import exceptions
+from olgram.utils.mix import send_stored_message, stored_file_id
+from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
 from aiogram import Bot as AioBot
 from olgram.models.models import Bot, BotStartMessage, BotSecondMessage
+from server.errors import describe, is_person_gone, is_unreachable
 from server.server import unregister_token
 from locales.locale import _
 
@@ -20,14 +21,15 @@ async def delete_bot(bot: Bot, call: types.CallbackQuery):
     """
     try:
         await unregister_token(bot.decrypted_token())
-    except exceptions.Unauthorized:
+    except TelegramAPIError as err:
         # Вероятно пользователь сбросил токен или удалил бот, это уже не наши проблемы
-        pass
+        if not is_unreachable(err):
+            raise
     await bot.delete()
     await call.answer(_("Бот удалён"))
     try:
-        await call.message.delete()
-    except exceptions.TelegramAPIError:
+        await call.bot.delete_message(call.message.chat.id, call.message.message_id)
+    except TelegramAPIError:
         pass
 
 
@@ -38,8 +40,7 @@ async def reset_bot_text(bot: Bot, call: types.CallbackQuery, state):
     :param call:
     :return:
     """
-    async with state.proxy() as proxy:
-        lang = proxy.get("lang", "none")
+    lang = (await state.get_data()).get("lang", "none")
     if lang == "none":
         await BotStartMessage.filter(bot=bot).delete()
         bot.start_text = bot._meta.fields_map['start_text'].default
@@ -56,8 +57,7 @@ async def reset_bot_second_text(bot: Bot, call: types.CallbackQuery, state):
     :param call:
     :return:
     """
-    async with state.proxy() as proxy:
-        lang = proxy.get("lang", "none")
+    lang = (await state.get_data()).get("lang", "none")
     if lang == "none":
         await BotSecondMessage.filter(bot=bot).delete()
         bot.second_text = bot._meta.fields_map['second_text'].default
@@ -84,15 +84,14 @@ async def select_chat(bot: Bot, call: types.CallbackQuery, chat: str):
         bot.group_chat = None
         await bot.save()
         chats = await bot.group_chats.all()
-        a_bot = AioBot(bot.decrypted_token())
-        for chat in chats:
-            try:
-                await chat.delete()
-                await a_bot.leave_chat(chat.chat_id)
-            except exceptions.TelegramAPIError:
-                pass
+        async with AioBot(bot.decrypted_token()) as a_bot:
+            for chat in chats:
+                try:
+                    await chat.delete()
+                    await a_bot.leave_chat(chat.chat_id)
+                except TelegramAPIError:
+                    pass
         await call.answer(_("Бот вышел из чатов"))
-        await a_bot.session.close()
         return
 
     chat_obj = await bot.group_chats.filter(id=chat).first()
@@ -147,29 +146,29 @@ async def tags(bot: Bot, call: types.CallbackQuery):
 
 async def go_mailing(bot: Bot, context: dict) -> int:
     users = await bot.mailing_users
-    a_bot = AioBot(bot.decrypted_token())
 
     count = 0
 
-    for user in users:
-        bot.last_mailing_at = datetime.now()
-        await bot.save(update_fields=["last_mailing_at"])
-        try:
-            await sleep(0.05)
+    async with AioBot(bot.decrypted_token()) as a_bot:
+        for user in users:
+            bot.last_mailing_at = datetime.now()
+            await bot.save(update_fields=["last_mailing_at"])
             try:
-                file_id = await send_stored_message(context, a_bot, user.telegram_id)
-            except exceptions.RetryAfter as err:
-                await sleep(err.timeout)
-                file_id = await send_stored_message(context, a_bot, user.telegram_id)
+                await sleep(0.05)
+                try:
+                    message = await send_stored_message(context, a_bot, user.telegram_id)
+                except TelegramRetryAfter as err:
+                    await sleep(err.retry_after)
+                    message = await send_stored_message(context, a_bot, user.telegram_id)
 
-            if file_id:
-                context["mailing_id"] = file_id
-            count += 1
-        except (exceptions.ChatNotFound, exceptions.BotBlocked, exceptions.UserDeactivated):
-            await user.delete()
-        except Exception as err:
-            logging.error("mailing error")
-            logging.error(err, exc_info=True)
-            pass
+                # Telegram может изменить тип файла, и тогда отправить его по идентификатору не получится
+                if getattr(message, context["mailing_content_type"]):
+                    context["mailing_id"] = stored_file_id(message)
+                count += 1
+            except Exception as err:
+                if isinstance(err, TelegramAPIError) and is_person_gone(err):
+                    await user.delete()
+                else:
+                    logging.error("mailing error: %s", describe(err))
 
     return count
