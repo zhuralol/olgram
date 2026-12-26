@@ -93,6 +93,10 @@ class FakeTelegram:
             self._record(Call(token, method.lower(), params))
 
     def _record(self, call: Call) -> None:
+        # Newer clients send reply_parameters instead of reply_to_message_id: tests see the same name for both
+        if "reply_parameters" in call.params:
+            reply = json.loads(call.params["reply_parameters"])
+            call.params["reply_to_message_id"] = str(reply["message_id"])
         self.calls.append(call)
         self._last_call_at = time.monotonic()
 
