@@ -12,4 +12,4 @@ fi
 sleep 10
 aerich upgrade
 python migrate.py
-python main.py $@
+exec python main.py "$@"  # exec: SIGTERM должен получить python, а не bash

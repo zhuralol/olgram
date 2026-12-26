@@ -3,3 +3,16 @@ venv
 config.json
 *.yaml
 docs/
+.git
+.venv
+.venv-legacy
+.superpowers
+.pytest_cache
+tests/
+**/__pycache__
+**/*.pyc
+.env
+*.env
+cert/
+logs/
+backup/

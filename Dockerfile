@@ -1,7 +1,7 @@
-FROM python:3.8-buster
+FROM python:3.12-slim-bookworm
 
 ENV PYTHONUNBUFFERED=1 \
-    POETRY_VERSION=1.5.1 \
+    POETRY_VERSION=2.5.3 \
     POETRY_VIRTUALENVS_CREATE="false"
 
 RUN apt-get update && \
@@ -14,7 +14,7 @@ RUN pip install "poetry==$POETRY_VERSION"
 WORKDIR /app
 
 COPY pyproject.toml poetry.lock docker-entrypoint.sh ./
-RUN poetry install --no-interaction --no-ansi --no-dev
+RUN poetry install --no-interaction --no-ansi --only main --no-root
 
 COPY . /app
 
