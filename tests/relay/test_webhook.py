@@ -129,6 +129,26 @@ async def test_connections_to_telegram_are_not_reused(tg, client, make_bot, capl
     assert [call.params["text"].split()[0] for call in tg.of("sendMessage")] == ["one", "two"]
 
 
+async def test_addresses_of_telegram_are_not_kept_for_an_hour(tg, client, make_bot, monkeypatch):
+    options = {}
+    connector = aiogram_session.TCPConnector
+
+    def create(**kwargs):
+        options.update(kwargs)
+        return connector(**kwargs)
+
+    monkeypatch.setattr(aiogram_session, "TCPConnector", create)
+    another = TestClient(TestServer(stack.relay_app()))  # the session of `client` already exists
+    await another.start_server()
+
+    assert await post(another, f"/{(await make_bot()).code}", json=from_person()) == 200
+    await tg.wait_for("forwardMessage")
+    await another.close()
+
+    assert options["ttl_dns_cache"] == 10
+    assert options["ssl"]  # the options of aiogram stay
+
+
 async def test_failed_handler_makes_telegram_repeat_the_update(client, make_bot, monkeypatch, caplog):
     bot = await make_bot(group_id=GROUP_ID)
     save = GroupChat.save
