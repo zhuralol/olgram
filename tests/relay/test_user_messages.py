@@ -221,11 +221,13 @@ async def test_two_bots_at_once_do_not_mix(tg, relay, make_bot):
     first = await make_bot(owner_id=100, token="1000:AAA")
     second = await make_bot(owner_id=200, token="2000:BBB")
 
-    await asyncio.gather(relay(first, from_person("to first")), relay(second, from_person("to second")))
+    to_first, to_second = from_person("to first"), from_person("to second")
+    await asyncio.gather(relay(first, to_first), relay(second, to_second))
 
     await tg.wait_for("forwardMessage", count=2)
     await tg.settle()
-    assert sorted((call.token, call.method, call.params["chat_id"]) for call in tg.calls) == [
-        ("1000:AAA", "forwardmessage", "100"),
-        ("2000:BBB", "forwardmessage", "200"),
+    assert sorted((call.token, call.method, call.params["chat_id"], call.params["message_id"])
+                  for call in tg.calls) == [
+        ("1000:AAA", "forwardmessage", "100", str(to_first["message"]["message_id"])),
+        ("2000:BBB", "forwardmessage", "200", str(to_second["message"]["message_id"])),
     ]

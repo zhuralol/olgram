@@ -22,6 +22,17 @@ async def test_adding_the_bot_links_the_group(relay, make_bot):
     assert bot.group_chat_id is None  # the owner still has to choose the group in the menu
 
 
+async def test_creating_a_group_with_the_bot_links_it(relay, make_bot):
+    bot = await make_bot()
+
+    await relay(bot, message(OPERATOR, {"id": -55, "type": "group", "title": "New"}, group_chat_created=True))
+
+    [chat] = await eventually(lambda: bot.group_chats.all())
+    assert (chat.chat_id, chat.name) == (-55, "New")
+    await bot.refresh_from_db()
+    assert bot.group_chat_id is None
+
+
 async def test_removing_the_bot_unlinks_the_group(relay, make_bot):
     bot = await make_bot(group_id=GROUP_ID)
 
