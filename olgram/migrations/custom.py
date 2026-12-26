@@ -1,6 +1,6 @@
 """Наши собственные миграции, которые нельзя описать на языке SQL и с которыми не справится TortoiseORM/Aerich"""
 
-import aioredis
+from redis.asyncio import Redis
 from tortoise import transactions, Tortoise
 from olgram.settings import TORTOISE_ORM, ServerSettings
 from olgram.models.models import MetaInfo, Bot
@@ -31,13 +31,11 @@ async def upgrade_2():
         logging.info("skip")
         return
 
-    con = await aioredis.create_connection(ServerSettings.redis_path())
-    client = aioredis.Redis(con)
-
-    i, keys = await client.scan()
-    for key in keys:
-        if not key.startswith(b"thread"):
-            await client.pexpire(key, ServerSettings.redis_timeout_ms())
+    async with Redis.from_url(ServerSettings.redis_path()) as client:
+        i, keys = await client.scan()
+        for key in keys:
+            if not key.startswith(b"thread"):
+                await client.pexpire(key, ServerSettings.redis_timeout_ms())
 
     meta_info.version = 2
     await meta_info.save()
