@@ -5,7 +5,7 @@ from aiogram import Dispatcher, F as Magic
 from aiogram import types
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramRetryAfter
 from aiogram.methods import SendMessage
-from redis.asyncio import Redis
+from redis.asyncio import BlockingConnectionPool, Redis
 from tortoise.expressions import F
 
 from locales.locale import _, translators
@@ -35,6 +35,10 @@ _RELAYED_TYPES = {
 # Starts a relay that the webhook answer does not wait for
 Background = ty.Callable[[ty.Coroutine], None]
 
+# A relay waits for Redis rather than fails: a message whose author was not saved cannot be answered
+_REDIS_CONNECTIONS = 50
+_REDIS_TIMEOUT = 60  # seconds to wait for a free connection, for a new one and for an answer
+
 _redis: ty.Optional[Redis] = None
 
 
@@ -46,8 +50,10 @@ def _get_translator(message: types.Message) -> ty.Callable:
 
 async def init_redis():
     global _redis
-    _redis = Redis.from_url(ServerSettings.redis_path(), decode_responses=True)
-    await _redis.ping()  # from_url does not connect: fail at startup if Redis is unreachable
+    _redis = Redis.from_pool(BlockingConnectionPool.from_url(  # close_redis() closes the pool too
+        ServerSettings.redis_path(), decode_responses=True, max_connections=_REDIS_CONNECTIONS,
+        timeout=_REDIS_TIMEOUT, socket_timeout=_REDIS_TIMEOUT, socket_connect_timeout=_REDIS_TIMEOUT))
+    await _redis.ping()  # from_pool does not connect: fail at startup if Redis is unreachable
 
 
 async def close_redis():
