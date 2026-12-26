@@ -79,6 +79,24 @@ async def test_starts_and_stops(tg, database, mode, has_polling, has_server, sto
         (has_polling, has_server)
     assert len(tg.of("deleteWebhook")) == len(tg.of("getUpdates")) == int(has_polling)
     assert not await _answers(port)
+    assert all("allowed_updates" not in call.params for call in tg.of("getUpdates"))
+
+
+async def test_undecodable_updates_are_logged_without_content(tg, database):
+    text = "my secret 123456789:" + "A" * 35
+    tg.respond("getUpdates", [message(user(2), private_chat(2), text, forward_origin={"type": "new", "date": 1})])
+    async with _running(tg, unused_port(), "--noserver") as process:
+        await tg.wait_for("getUpdates", count=2, timeout=20)  # the same updates come again
+
+        process.send_signal(signal.SIGTERM)
+        _, errors = await asyncio.wait_for(process.communicate(), timeout=10)
+
+    assert process.returncode == 0
+    log = errors.decode()
+    assert "Failed to fetch updates - ClientDecodeError" in log
+    assert "forward_origin" in log  # where the validation failed
+    assert "secret" not in log and "AAAA" not in log
+    assert "Traceback" not in log
 
 
 async def test_admin_id_limits_access(tg, database):

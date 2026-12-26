@@ -1,7 +1,11 @@
 """Groups of Telegram errors that aiogram 3 does not tell apart, and how to log errors."""
+import logging
 import traceback
 
-from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramForbiddenError, TelegramUnauthorizedError
+from aiogram import loggers
+from aiogram.exceptions import (ClientDecodeError, TelegramAPIError, TelegramBadRequest, TelegramForbiddenError,
+                                TelegramUnauthorizedError)
+from pydantic import ValidationError
 
 # Descriptions of the MessageError group of aiogram 2.13
 _MESSAGE_ERRORS = (
@@ -55,6 +59,39 @@ def _is_bad_request(err: TelegramAPIError, *phrases: str) -> bool:
 
 def describe(err: Exception) -> str:
     """Text for the log. Other libraries may quote a message or a URL with a token, so only Telegram's text is kept"""
+    return _summary(err) if isinstance(err, TelegramAPIError) else f"{_summary(err)}\n{_stack(err)}"
+
+
+def _summary(err: BaseException) -> str:
     if isinstance(err, TelegramAPIError):
         return str(err)
-    return f"{type(err).__name__}\n{''.join(traceback.format_tb(err.__traceback__))}"
+    if isinstance(err, ClientDecodeError) and isinstance(err.original, ValidationError):
+        errors = err.original.errors(include_url=False, include_context=False, include_input=False)
+        # Not "msg": it may quote the value
+        return f"{type(err).__name__}, {len(errors)} errors, first: {errors[0]['type']} at {errors[0]['loc']}"
+    return type(err).__name__
+
+
+def _stack(err: BaseException | None) -> str:
+    return "".join(traceback.format_tb(err.__traceback__)) if err else ""
+
+
+class _ExceptionTextFilter(logging.Filter):
+    """Replaces exceptions in log records with what is safe to log about them"""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(_summary(arg) if isinstance(arg, BaseException) else arg for arg in record.args)
+        if record.exc_info:
+            record.exc_text = _stack(record.exc_info[1])
+            record.exc_info = None
+        return True
+
+
+_exception_text_filter = _ExceptionTextFilter()
+
+
+def hide_exception_texts() -> None:
+    """Polling of aiogram logs exceptions in full: one of a getUpdates answer that it cannot decode quotes all of it"""
+    for logger in (loggers.dispatcher, loggers.event):
+        logger.addFilter(_exception_text_filter)

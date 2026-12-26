@@ -11,7 +11,7 @@ from olgram.router import bot, dp
 from olgram.settings import TORTOISE_ORM, OlgramSettings
 from olgram.utils.permissions import AccessMiddleware
 from server.custom import close_redis, init_redis
-from server.errors import describe
+from server.errors import describe, hide_exception_texts
 
 import olgram.commands.menu  # noqa: F401
 import olgram.commands.bots  # noqa: F401
@@ -73,6 +73,7 @@ def cancel_on_signals(task: asyncio.Task):
 
 async def run(with_olgram: bool, with_server: bool):
     """Работать до сигнала или до ошибки polling"""
+    hide_exception_texts()
     cancel_on_signals(asyncio.current_task())
 
     # При выходе всё закрывается в обратном порядке: сначала то, что пользуется остальным
@@ -91,7 +92,9 @@ async def run(with_olgram: bool, with_server: bool):
         if with_olgram:
             print("Run olgram polling")
             await bot.delete_webhook()  # иначе getUpdates не работает
-            polling = asyncio.create_task(dp.start_polling(bot, handle_signals=False, close_bot_session=False,
+            # allowed_updates=None: не менять настройку, которую помнит Telegram
+            polling = asyncio.create_task(dp.start_polling(bot, allowed_updates=None, handle_signals=False,
+                                                           close_bot_session=False,
                                                            tasks_shutdown_timeout=_FINISH_TIMEOUT))
             resources.push_async_callback(stop_polling, polling)
             await asyncio.wait([polling])
