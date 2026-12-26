@@ -51,7 +51,9 @@ class _WebhookHandler:
         update = _parse_update(await request.read(), bot, db_bot)
         if update is not None:
             task = self._start(self._process(bot, db_bot, update), update, db_bot)
-            await asyncio.wait([task], timeout=_ANSWER_TIMEOUT)  # does not cancel the task
+            done, _ = await asyncio.wait([task], timeout=_ANSWER_TIMEOUT)  # does not cancel the task
+            if done and not task.result():
+                raise web.HTTPInternalServerError()  # Telegram will send the update again
         return web.Response(text="ok")
 
     async def close(self, _app: web.Application) -> None:
@@ -73,24 +75,28 @@ class _WebhookHandler:
 
         result = await self._dispatcher.feed_update(bot, update, db_bot=db_bot, background=background)
         if isinstance(result, TelegramMethod):
-            await bot(result)
+            # aiogram 2 put the method in the webhook answer, so its failure did not make Telegram repeat the update
+            await _succeeds(bot(result), update, db_bot)
 
     def _start(self, job: ty.Coroutine, update: Update, db_bot: Bot) -> asyncio.Task:
-        task = asyncio.create_task(_log_failure(job, update, db_bot))
+        task = asyncio.create_task(_succeeds(job, update, db_bot))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
         return task
 
 
-async def _log_failure(job: ty.Coroutine, update: Update, db_bot: Bot) -> None:
+async def _succeeds(job: ty.Coroutine, update: Update, db_bot: Bot) -> bool:
+    """Wait for the job and log its failure"""
     # The text of an exception may quote a message, so it is logged only for errors that Telegram describes
     try:
         await job
+        return True
     except TelegramAPIError as err:
         _logger.error("Update %s of bot %s failed: %s", update.update_id, db_bot.id, err)
     except Exception as err:
         _logger.error("Update %s of bot %s failed: %s\n%s", update.update_id, db_bot.id, type(err).__name__,
                       "".join(traceback.format_tb(err.__traceback__)))
+    return False
 
 
 async def _find_bot(code: str) -> ty.Optional[Bot]:

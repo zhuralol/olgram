@@ -8,11 +8,12 @@ import pytest
 from aiogram.client.session import aiohttp as aiogram_session
 from aiohttp.test_utils import TestClient, TestServer
 
-from olgram.models.models import Bot
+from olgram.models.models import Bot, GroupChat
 from server import custom, webhook
 from tests.support import stack
-from tests.support.updates import message, private_chat, user
+from tests.support.updates import group, message, private_chat, user
 
+GROUP_ID = -1001
 PERSON_ID = 7
 SECRET_TEXT = "my secret message"
 
@@ -115,7 +116,42 @@ async def test_all_bots_share_one_session(tg, client, make_bot, monkeypatch):
     assert session.closed
 
 
-async def test_failed_handler_is_logged_without_content(tg, client, make_bot, monkeypatch, caplog):
+async def test_failed_handler_makes_telegram_repeat_the_update(client, make_bot, monkeypatch, caplog):
+    bot = await make_bot(group_id=GROUP_ID)
+    save = GroupChat.save
+    failures = [RuntimeError(SECRET_TEXT)]
+
+    async def fail_once(self, *args, **kwargs):
+        if failures:
+            raise failures.pop()
+        await save(self, *args, **kwargs)
+
+    monkeypatch.setattr(GroupChat, "save", fail_once)
+    update = message(user(100), group(GROUP_ID), migrate_to_chat_id=-1002)
+
+    async with client.post(f"/{bot.code}", json=update) as response:
+        assert response.status == 500
+        assert await response.text() == "500: Internal Server Error"
+    assert "RuntimeError" in caplog.text
+    assert SECRET_TEXT not in caplog.text
+    assert "1000:AAA" not in caplog.text
+
+    assert await post(client, f"/{bot.code}", json=update) == 200
+    assert await GroupChat.exists(chat_id=-1002)
+
+
+async def test_failed_answer_to_start_is_only_logged(tg, client, make_bot, caplog):
+    """aiogram 2 put it in the webhook answer, so Telegram never repeated the update"""
+    bot = await make_bot()
+    tg.fail("sendMessage", "Forbidden: bot was blocked by the user", code=403)
+
+    assert await post(client, f"/{bot.code}", json=from_person("/start")) == 200
+
+    assert "bot was blocked by the user" in caplog.text
+    assert len(tg.of("sendMessage")) == 1
+
+
+async def test_failed_relay_is_logged_without_content(tg, client, make_bot, monkeypatch, caplog):
     async def fail(received, *args):
         raise RuntimeError(received.text)
 

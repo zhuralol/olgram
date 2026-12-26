@@ -141,6 +141,24 @@ async def test_slow_update_is_answered_and_still_completes(client, tg, sent_repl
     await eventually(lambda: _result(edit))
 
 
+async def test_failure_after_the_answer_is_only_logged(client, make_bot, monkeypatch, caplog):
+    monkeypatch.setattr(webhook, "_ANSWER_TIMEOUT", 0.05)
+    bot = await make_bot(group_id=GROUP_ID)
+    release = asyncio.Event()
+
+    async def fail_later(*args, **kwargs):
+        await release.wait()
+        raise RuntimeError("late")
+
+    monkeypatch.setattr(GroupChat, "save", fail_later)
+
+    assert await post(client, bot, message(user(100), group(GROUP_ID), migrate_to_chat_id=-1002)) == 200
+    release.set()
+    await client.close()
+
+    assert "RuntimeError" in caplog.text
+
+
 async def _result(call):
     return call.result
 
