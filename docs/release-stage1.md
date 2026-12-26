@@ -31,7 +31,9 @@ servers. The old Redis image (`bitnami/redis`) cannot be downloaded again either
 
 **Until you accept the release:** keep the `backup/` directory and
 `docker-compose.pre-stage1.yaml`, and do not run `docker system prune -a`,
-`docker image prune -a` or `git clean`.
+`docker image prune -a`, `git clean` or `git stash -u` (`-a`): the last two delete
+or hide `docker-compose.pre-stage1.yaml`, which the rollback needs. Plain
+`git stash` is safe.
 
 **Stop at the first error.** The blocks of steps 1 to 3 and of the rollback run
 in parentheses: a failed command ends the block and leaves your shell open. Paste
@@ -100,7 +102,10 @@ for s in $services; do
   esac
 done
 if [ ! -e docker-compose.pre-stage1.yaml ] && grep -q bitnamilegacy docker-compose.yaml; then
-  stop "docker-compose.yaml is already the new one. Put the old code back first."
+  stop "docker-compose.yaml already names bitnamilegacy/redis, so it may be the new one." \
+    "If you have updated the code, put the old code back and run step 1 again." \
+    "If your OLD file already used this image, save it yourself and run step 1 again:" \
+    "cp docker-compose.yaml docker-compose.pre-stage1.yaml"
 fi
 
 mkdir -p backup
@@ -159,22 +164,43 @@ machine as well. There, in the directory with both files, run
 must print `OK`. Treat the tar as a secret: the old images can contain
 `release.env` and certificate keys.
 
-### 2. Back up Postgres, Redis and the settings
+### 2. Back up Postgres and the settings
+
+**Never run it again after step 3**, for the same reason as step 1. The block
+refuses to run when the dump already exists or the new version is running. Redis
+is copied in step 3, when nothing writes to it.
 
 ```bash
 (
 set -eo pipefail
+stop() { echo "STOPPED: $*" >&2; exit 1; }
 dump=backup/olgram-pre-stage1.dump
+
+[ ! -e "$dump" ] || stop "$dump exists: step 2 is done. Do not run it again."
+for s in olgram1 olgram2 olgrambot; do
+  c=$(docker compose ps -aq "$s")
+  [ -n "$c" ] || stop "no container for $s"
+  settings=$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$c")
+  case "$settings" in
+    *PYTHON_VERSION=3.12.*) stop "$s already runs the new version. Do not run step 2 again." ;;
+  esac
+done
+
+if [ ! -e backup/release.env ]; then
+  cp release.env backup/release.env.partial
+  mv backup/release.env.partial backup/release.env
+fi
 docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' \
   </dev/null > "$dump.partial"
 docker compose exec -T postgres pg_restore -l < "$dump.partial" > "$dump.list"
 mv "$dump.partial" "$dump"
-docker compose cp redis:/bitnami/redis/data "backup/redis-data-$(date +%Y%m%d-%H%M%S)"
-cp release.env backup/release.env
 ls -lh "$dump"
 echo "STEP 2 OK"
 )
 ```
+
+If the block was interrupted or failed, fix the cause and run it again: the dump
+gets its final name only when it is complete.
 
 `pg_restore -l` reads only the table of contents of the dump, so it does not
 prove that the data can be restored. Check 1 below is the real restore test.
@@ -189,19 +215,73 @@ step 3 before both pass.
 Bring the new code (branch `aiogram3`) **into this same directory**. It has not
 been pushed to any remote yet. Do not deploy into a new directory: Docker Compose
 would treat it as a new project, with empty database volumes, no `release.env`
-and no `cert/`. Put your local changes back. Then:
+and no `cert/`. Put your local changes back. If you set them aside with
+`git stash`, do not add `-u` or `-a`.
+
+**Do not release during a mailing.** The mailing would end partway and not
+resume: the rest of its recipients get nothing. Any owner of a feedback bot can
+start one. While a mailing runs, this time keeps changing, so run the command
+twice, some 10 seconds apart, just before the release:
+
+```bash
+docker compose exec -T postgres sh -c \
+  'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT max(last_mailing_at) FROM bot"' </dev/null
+```
+
+A mailing that Telegram has slowed down can pause for longer than that. If the
+time is only a few minutes old, wait and look again.
+
+**Downtime.** The bots do not answer from the moment nginx stops until it starts
+again. Expect about a minute: 10 seconds for the messages in progress, 10 more to
+stop the old version, 15 to 30 for the new one to start, and the time to stop
+nginx and Redis and to copy the Redis data. The last part depends on the size of
+the data and was not measured on the server. A rehearsal with little data and
+stand-in applications that start in 10 seconds took 36 seconds. The build and the
+download come first and do not count. Telegram keeps the messages meanwhile and
+delivers them afterwards. It chooses itself when to try again, so the first ones
+can come later than nginx starts.
 
 ```bash
 (
 set -eo pipefail
-test -f backup/images-pre-stage1.tar   # step 1 must be done
+stop() { echo "STOPPED: $*" >&2; exit 1; }
+wait_for_relay() {
+  for _ in {1..60}; do
+    if docker compose exec -T "$1" python -c \
+      'import socket; socket.create_connection(("localhost", 80), 2)' </dev/null >/dev/null 2>&1
+    then echo "$1 is up"; return; fi
+    sleep 2
+  done
+  stop "$1 did not start, nginx is still stopped. See: docker compose logs $1"
+}
+[ -f backup/images-pre-stage1.tar ] || stop "step 1 is not done"
+[ -f backup/olgram-pre-stage1.dump ] || stop "step 2 is not done"
+
+# The old version keeps working during this
 docker compose build olgram1 olgram2 olgrambot
 docker compose pull redis
+
+# From here on Telegram keeps the messages
+docker compose stop nginx
+sleep 10
+docker compose stop -t 10 olgram1 olgram2 olgrambot
+docker compose stop redis
+copy="backup/redis-data-$(date +%Y%m%d-%H%M%S)"
+docker cp "$(docker compose ps -aq redis):/bitnami/redis/data" "$copy.partial"
+mv "$copy.partial" "$copy"
+
 docker compose up -d --no-build --no-deps redis olgram1 olgram2 olgrambot
-docker compose restart nginx
+wait_for_relay olgram1
+wait_for_relay olgram2
+docker compose start nginx
 echo "STEP 3 OK"
 )
 ```
+
+**If the block ends without `STEP 3 OK`,** look whether nginx runs
+(`docker compose ps -a nginx`). If it does not, no bot answers. Telegram keeps
+messages for 24 hours at most, so do not leave it like that: fix the cause and
+run the block again, or roll back.
 
 Then watch the logs (Ctrl+C to leave):
 
@@ -209,13 +289,18 @@ Then watch the logs (Ctrl+C to leave):
 docker compose logs -f olgram1 olgram2 olgrambot
 ```
 
-- Build before `up`: the old version keeps running during the build.
+- **nginx stops first and starts last.** While it runs, the relays accept
+  messages and answer Telegram that all is well, even if they cannot pass the
+  message on. Such a message is lost.
+- The old version does not react to a stop request and accepts messages until it
+  is killed, so the 10 seconds after the stop of nginx are its time to finish.
 - `pull redis` downloads `bitnamilegacy/redis:7.4.1`, the same version from the
   new address. The data volume and its path stay the same.
-- `restart nginx` is needed: nginx remembers the addresses of the old
-  containers. Do not rebuild nginx, nothing in it changed.
+- nginx is started again, not rebuilt: nothing in it changed, and at the start it
+  finds the new addresses of the containers.
 - Startup takes 15 to 30 seconds (the start script waits 10 seconds, then runs
-  the migrations).
+  the migrations). The block waits for the relays up to 2 minutes each. It does
+  not check the Olgram bot: step 4 does.
 
 A container stopped or recreated during those first seconds does not react and
 is killed only after 2 minutes (`stop_grace_period`). Wait for it.
@@ -253,11 +338,30 @@ is killed only after 2 minutes (`stop_grace_period`). Wait for it.
 
 ## Roll back
 
-There are no database changes to undo, and no need to restore the dump.
+There are no database changes to undo, and no need to restore the dump. The Redis
+data stays in place too: the block only copies it.
+
+As in step 3, do not roll back during a mailing if you can wait. The downtime is
+about the same, but the new version first finishes the messages in progress,
+which can take up to 2 minutes. If nginx is already stopped because step 3
+failed, just run the block.
 
 ```bash
 (
 set -eo pipefail
+stop() { echo "STOPPED: $*" >&2; exit 1; }
+compose() { docker compose -f docker-compose.pre-stage1.yaml "$@"; }
+wait_for_relay() {
+  for _ in {1..60}; do
+    if compose exec -T "$1" python -c \
+      'import socket; socket.create_connection(("localhost", 80), 2)' </dev/null >/dev/null 2>&1
+    then echo "$1 is up"; return; fi
+    sleep 2
+  done
+  stop "$1 did not start, nginx is still stopped. See: docker compose logs $1"
+}
+
+# The new version keeps working during this
 (cd backup && sha256sum -c images-pre-stage1.tar.sha256)
 docker load -i backup/images-pre-stage1.tar
 while read -r service image project; do
@@ -268,12 +372,29 @@ while read -r service image project; do
     docker tag "olgram-backup/$service:pre-stage1" "${project}_$service"
   fi
 done < backup/image-names.txt
-docker compose -f docker-compose.pre-stage1.yaml up -d --no-build --no-deps --force-recreate \
-  redis olgram1 olgram2 olgrambot
-docker compose -f docker-compose.pre-stage1.yaml restart nginx
+
+# From here on Telegram keeps the messages
+compose stop nginx
+sleep 10
+compose stop -t 120 olgram1 olgram2 olgrambot
+compose stop redis
+redis=$(compose ps -aq redis)
+if [ -n "$redis" ]; then
+  copy="backup/redis-data-$(date +%Y%m%d-%H%M%S)"
+  docker cp "$redis:/bitnami/redis/data" "$copy.partial"
+  mv "$copy.partial" "$copy"
+fi
+
+compose up -d --no-build --no-deps --force-recreate redis olgram1 olgram2 olgrambot
+wait_for_relay olgram1
+wait_for_relay olgram2
+compose start nginx
 echo "ROLLBACK OK"
 )
 ```
+
+If the block ends without `ROLLBACK OK`, the same applies as in step 3: look
+whether nginx runs, fix the cause and run the block again.
 
 Then run the health checks of step 4; the log lines of the old version differ.
 Until the code on the server is back at the commit in `backup/old-commit.txt`,
