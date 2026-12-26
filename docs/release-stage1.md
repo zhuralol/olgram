@@ -18,8 +18,9 @@ the image builds, the database migrations run, the relay server starts, answers
 ## Before you start
 
 All commands run in `bash` on the server, in the directory that holds
-`docker-compose.yaml`. They use `docker compose` (version 2). Add `sudo` if your
-server needs it. If you start Olgram with another file (`docker compose -f ...`),
+`docker-compose.yaml`. They use `docker compose` (version 2); if the server only
+has `docker-compose` (version 1), install the Compose plugin first. Add `sudo` if
+your server needs it. If you start Olgram with another file (`docker compose -f ...`),
 use that file in every command and in the `cp` of step 1.
 
 Do not run `docker compose build`, `docker compose up --build`,
@@ -27,6 +28,14 @@ Do not run `docker compose build`, `docker compose up --build`,
 cannot be built again, because its Debian release was removed from the package
 servers. The old Redis image (`bitnami/redis`) cannot be downloaded again either.
 **The images saved in step 1 are the only way back.**
+
+**Until you accept the release:** keep the `backup/` directory and
+`docker-compose.pre-stage1.yaml`, and do not run `docker system prune -a`,
+`docker image prune -a` or `git clean`.
+
+**Stop at the first error.** The blocks of steps 1 to 3 and of the rollback run
+in parentheses: a failed command ends the block and leaves your shell open. Paste
+each block whole. Go on only if it ends with its `OK` line.
 
 Check these, still on the old version:
 
@@ -68,59 +77,135 @@ Check these, still on the old version:
 
 ### 1. Save the running images
 
-Do this before you update the code.
+**Run this once, before you update the code. Never run it again after step 3:**
+the containers then run the new version, and saving them would destroy your way
+back. The block refuses to run in that case, and when the saved file already
+exists.
 
 ```bash
-docker compose images          # shows the image of every container
-mkdir -p backup && chmod 700 backup
-cp docker-compose.yaml docker-compose.pre-stage1.yaml
-git rev-parse HEAD > backup/old-commit.txt
-git diff > backup/server-local-changes.patch
+(
+set -eo pipefail
+stop() { echo "STOPPED: $*" >&2; exit 1; }
+services="olgram1 olgram2 olgrambot redis nginx"
+tar_file=backup/images-pre-stage1.tar
+
+# Check everything before changing anything
+[ ! -e "$tar_file" ] || stop "$tar_file exists: the old images are saved. Do not run step 1 again."
+for s in $services; do
+  c=$(docker compose ps -aq "$s")
+  [ -n "$c" ] || stop "no container for $s"
+  settings=$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$c")
+  case "$settings" in
+    *PYTHON_VERSION=3.12.*) stop "$s already runs the new version. Do not run step 1 again." ;;
+  esac
+done
+if [ ! -e docker-compose.pre-stage1.yaml ] && grep -q bitnamilegacy docker-compose.yaml; then
+  stop "docker-compose.yaml is already the new one. Put the old code back first."
+fi
+
+mkdir -p backup
+chmod 700 backup
+# Files from an earlier, interrupted attempt are kept
+if [ ! -e docker-compose.pre-stage1.yaml ]; then
+  cp docker-compose.yaml backup/compose.partial
+  mv backup/compose.partial docker-compose.pre-stage1.yaml
+fi
+if [ ! -e backup/old-commit.txt ] && git rev-parse HEAD >/dev/null 2>&1; then
+  git diff HEAD > backup/server-local-changes.patch
+  git rev-parse HEAD > backup/old-commit.txt
+fi
 
 : > backup/image-names.txt
-for s in olgram1 olgram2 olgrambot redis nginx; do
+for s in $services; do
   c=$(docker compose ps -aq "$s")
-  echo "$s $(docker inspect --format '{{.Config.Image}}' "$c")" >> backup/image-names.txt
-  docker tag "$(docker inspect --format '{{.Image}}' "$c")" "olgram-backup/$s:pre-stage1"
+  image=$(docker inspect --format '{{.Config.Image}}' "$c")
+  project=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$c")
+  id=$(docker inspect --format '{{.Image}}' "$c")
+  echo "$s $image $project" >> backup/image-names.txt
+  docker tag "$id" "olgram-backup/$s:pre-stage1"
 done
-cat backup/image-names.txt     # five lines, each with a service and an image name
+cat backup/image-names.txt
 
-docker save -o backup/images-pre-stage1.tar \
+docker save -o "$tar_file.partial" \
   olgram-backup/olgram1:pre-stage1 olgram-backup/olgram2:pre-stage1 \
   olgram-backup/olgrambot:pre-stage1 olgram-backup/redis:pre-stage1 \
   olgram-backup/nginx:pre-stage1
-ls -lh backup/images-pre-stage1.tar
+
+# The file must be readable and hold all five images
+contents=$(tar -xOf "$tar_file.partial" manifest.json)
+for s in $services; do
+  case "$contents" in
+    *"olgram-backup/$s:pre-stage1"*) ;;
+    *) stop "the image of $s is not in the saved file" ;;
+  esac
+done
+sum=$(sha256sum "$tar_file.partial")
+echo "${sum%% *}  images-pre-stage1.tar" > "$tar_file.sha256"
+mv "$tar_file.partial" "$tar_file"
+
+ls -lh "$tar_file"
+cat "$tar_file.sha256"
+echo "STEP 1 OK"
+)
 ```
 
-Copy `backup/images-pre-stage1.tar` to another machine as well. Treat it as a
-secret: the old images can contain `release.env` and certificate keys.
+If the block was interrupted or failed (lost connection, full disk), fix the
+cause and run it again. That is safe as long as step 3 has not been done: an
+unfinished file is named `images-pre-stage1.tar.partial` and is written anew.
+
+Copy `images-pre-stage1.tar` and `images-pre-stage1.tar.sha256` to another
+machine as well. There, in the directory with both files, run
+`sha256sum -c images-pre-stage1.tar.sha256` (on macOS `shasum -a 256 -c`); it
+must print `OK`. Treat the tar as a secret: the old images can contain
+`release.env` and certificate keys.
 
 ### 2. Back up Postgres, Redis and the settings
 
 ```bash
+(
+set -eo pipefail
+dump=backup/olgram-pre-stage1.dump
 docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' \
-  </dev/null > backup/olgram-pre-stage1.dump
-docker compose exec -T postgres pg_restore -l < backup/olgram-pre-stage1.dump | head
-docker compose cp redis:/bitnami/redis/data backup/redis-data
+  </dev/null > "$dump.partial"
+docker compose exec -T postgres pg_restore -l < "$dump.partial" > "$dump.list"
+mv "$dump.partial" "$dump"
+docker compose cp redis:/bitnami/redis/data "backup/redis-data-$(date +%Y%m%d-%H%M%S)"
 cp release.env backup/release.env
+ls -lh "$dump"
+echo "STEP 2 OK"
+)
 ```
 
-The second command must print a table of contents. `release.env` holds
-`TOKEN_ENCRYPTION_KEY`; without it the bot tokens in the database cannot be read.
+`pg_restore -l` reads only the table of contents of the dump, so it does not
+prove that the data can be restored. Check 1 below is the real restore test.
+`release.env` holds `TOKEN_ENCRYPTION_KEY`; without it the bot tokens in the
+database cannot be read.
 
-Do the two checks below now, if you have not done them yet.
+Do the two checks below now, if you have not done them yet. Do not go on to
+step 3 before both pass.
 
 ### 3. Build and start the new version
 
-Bring the new code (branch `aiogram3`) to the server the way you normally
-deploy. It has not been pushed to any remote yet. Put your local changes back.
-Then:
+Bring the new code (branch `aiogram3`) **into this same directory**. It has not
+been pushed to any remote yet. Do not deploy into a new directory: Docker Compose
+would treat it as a new project, with empty database volumes, no `release.env`
+and no `cert/`. Put your local changes back. Then:
 
 ```bash
+(
+set -eo pipefail
+test -f backup/images-pre-stage1.tar   # step 1 must be done
 docker compose build olgram1 olgram2 olgrambot
 docker compose pull redis
-docker compose up -d --no-deps redis olgram1 olgram2 olgrambot
+docker compose up -d --no-build --no-deps redis olgram1 olgram2 olgrambot
 docker compose restart nginx
+echo "STEP 3 OK"
+)
+```
+
+Then watch the logs (Ctrl+C to leave):
+
+```bash
 docker compose logs -f olgram1 olgram2 olgrambot
 ```
 
@@ -171,13 +256,23 @@ is killed only after 2 minutes (`stop_grace_period`). Wait for it.
 There are no database changes to undo, and no need to restore the dump.
 
 ```bash
+(
+set -eo pipefail
+(cd backup && sha256sum -c images-pre-stage1.tar.sha256)
 docker load -i backup/images-pre-stage1.tar
-while read -r service image; do
+while read -r service image project; do
   docker tag "olgram-backup/$service:pre-stage1" "$image"
+  if [ "$service" != redis ]; then
+    # A built image is called project-service by version 2, project_service by version 1
+    docker tag "olgram-backup/$service:pre-stage1" "$project-$service"
+    docker tag "olgram-backup/$service:pre-stage1" "${project}_$service"
+  fi
 done < backup/image-names.txt
 docker compose -f docker-compose.pre-stage1.yaml up -d --no-build --no-deps --force-recreate \
   redis olgram1 olgram2 olgrambot
 docker compose -f docker-compose.pre-stage1.yaml restart nginx
+echo "ROLLBACK OK"
+)
 ```
 
 Then run the health checks of step 4; the log lines of the old version differ.
@@ -193,6 +288,14 @@ application, and its network has no internet access. Run it on the server or on
 another machine with Docker, in a **separate copy** of the new code so that the
 running deployment is not touched.
 
+In that separate copy, create the directory and copy the dump of step 2 into it
+under a new name:
+
+```bash
+mkdir -p backup && chmod 700 backup
+cp /path/to/the/live/directory/backup/olgram-pre-stage1.dump backup/copytest.dump
+```
+
 Create `backup/copytest.env`. The key must be the real one:
 
 ```
@@ -207,7 +310,7 @@ WEBHOOK_PORT=8443
 REDIS_PATH=redis://copytest-redis
 ```
 
-Then, with the dump from step 2 in `backup/`:
+Then:
 
 ```bash
 docker build -t olgram:aiogram3 .
@@ -215,7 +318,7 @@ docker network create --internal copytest
 docker run -d --name copytest-postgres --network copytest --env-file backup/copytest.env postgres:13.4
 docker run -d --name copytest-redis --network copytest redis:7.4
 sleep 15
-docker exec -i copytest-postgres pg_restore --no-owner -U copytest -d copytest < backup/olgram-pre-stage1.dump
+docker exec -i copytest-postgres pg_restore --no-owner -U copytest -d copytest < backup/copytest.dump
 
 run() { docker run --rm -i --network copytest --env-file backup/copytest.env --entrypoint "$1" olgram:aiogram3 "${@:2}"; }
 run aerich upgrade </dev/null
@@ -253,7 +356,7 @@ Remove the copy afterwards, it holds real data:
 ```bash
 docker rm -f -v copytest-postgres copytest-redis
 docker network rm copytest
-rm backup/copytest.env
+rm backup/copytest.env backup/copytest.dump
 ```
 
 | Field | Result |
