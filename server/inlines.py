@@ -1,10 +1,14 @@
 from aiocache import cached
 import hashlib
+from aiogram import Bot as AioBot
+from aiogram.enums import ChatMemberStatus
 from aiogram.types import InlineQuery, InputTextMessageContent, InlineQueryResultArticle
-from aiogram.bot import Bot as AioBot
 
 from olgram.models.models import Bot
 import typing as ty
+
+_MEMBER_STATUSES = (ChatMemberStatus.CREATOR, ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.MEMBER,
+                    ChatMemberStatus.RESTRICTED)
 
 
 @cached(ttl=60)
@@ -15,7 +19,7 @@ async def get_phrases(bot: Bot) -> ty.List:
 
 async def check_chat_member(chat_id: int, user_id: int, bot: AioBot) -> bool:
     member = await bot.get_chat_member(chat_id, user_id)
-    return member.is_chat_member()
+    return member.status in _MEMBER_STATUSES
 
 
 @cached(ttl=60)
@@ -44,7 +48,7 @@ async def inline_handler(inline_query: InlineQuery, bot: Bot):
     items = []
     for phrase in phrases:
 
-        input_content = InputTextMessageContent(phrase)
+        input_content = InputTextMessageContent(message_text=phrase)
         result_id: str = hashlib.md5(phrase.encode()).hexdigest()
         item = InlineQueryResultArticle(
             id=result_id,

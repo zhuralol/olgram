@@ -1,12 +1,11 @@
 from aiogram import Bot as AioBot
-from aiogram.types import BotCommand
+from aiogram.types import BotCommand, FSInputFile
 from olgram.models.models import Bot
 from aiohttp import web
-from asyncio import get_event_loop
 import ssl
 from olgram.settings import ServerSettings
 from locales.locale import _
-from .custom import CustomRequestHandler
+from .webhook import create_app
 
 import logging
 
@@ -30,52 +29,43 @@ async def register_token(bot: Bot) -> bool:
     """
     await unregister_token(bot.decrypted_token())
 
-    a_bot = AioBot(bot.decrypted_token())
-    try:
+    async with AioBot(bot.decrypted_token()) as a_bot:
         certificate = None
         if ServerSettings.use_custom_cert():
-            certificate = open(ServerSettings.public_path(), 'rb')
+            certificate = FSInputFile(ServerSettings.public_path())
 
         res = await a_bot.set_webhook(url_for_bot(bot), certificate=certificate, drop_pending_updates=True,
                                       max_connections=1)
         await a_bot.set_my_commands([
-            BotCommand("/start", _("(Пере)запустить бота")),
-            BotCommand("/security_policy", _("Политика конфиденциальности"))
+            BotCommand(command="/start", description=_("(Пере)запустить бота")),
+            BotCommand(command="/security_policy", description=_("Политика конфиденциальности"))
         ])
         return res
-    finally:
-        if not a_bot.session.closed:
-            await a_bot.session.close()
 
 
-async def unregister_token(token: str):
+async def unregister_token(token: str) -> None:
     """
     Удалить токен
     :param token: токен
     :return:
     """
-    bot = AioBot(token)
-    try:
+    async with AioBot(token) as bot:
         await bot.delete_webhook(drop_pending_updates=True)
-    finally:
-        if not bot.session.closed:
-            await bot.session.close()
 
 
-def main():
-    loop = get_event_loop()
-
-    app = web.Application()
-    app.router.add_route('*', r"/{name}", CustomRequestHandler, name='webhook_handler')
-
+async def start_server() -> web.AppRunner:
+    """
+    Запустить сервер обратной связи
+    :return: запущенный сервер, остановить его можно через cleanup()
+    """
     context = None
     if ServerSettings.use_custom_cert():
         # TODO: sorry guys i actually broke this during NGINX migration
-        context = ssl.SSLContext(ssl.PROTOCOL_TLSv1_2)
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(ServerSettings.public_path(), ServerSettings.priv_path())
 
-    runner = web.AppRunner(app)
-    loop.run_until_complete(runner.setup())
+    runner = web.AppRunner(create_app())
+    await runner.setup()
+    await web.TCPSite(runner, port=ServerSettings.app_port(), ssl_context=context).start()
     logger.info("Server initialization done")
-    site = web.TCPSite(runner, port=ServerSettings.app_port(), ssl_context=context)
-    return site
+    return runner

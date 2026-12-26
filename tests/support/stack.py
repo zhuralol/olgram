@@ -3,26 +3,24 @@ import asyncio
 import importlib
 from contextlib import contextmanager
 
-import aiogram.bot.api
 from aiogram import Bot, Dispatcher, types
+from aiogram.client.telegram import PRODUCTION
 from aiohttp import web
 
-from server import custom
+from server.webhook import create_app
 
 _CONSTRUCTOR_MODULES = ["menu", "bots", "start", "bot_actions", "info", "promo", "admin"]  # the order of main.py
 
 
 def redirect_telegram(base_url: str) -> None:
     """Send all Bot API requests to `base_url`"""
-    server = aiogram.bot.api.TELEGRAM_PRODUCTION  # a frozen dataclass, shared by all bots
-    object.__setattr__(server, "base", f"{base_url}/bot{{token}}/{{method}}")
-    object.__setattr__(server, "file", f"{base_url}/file/bot{{token}}/{{path}}")
+    # A frozen dataclass, shared by all sessions
+    object.__setattr__(PRODUCTION, "base", f"{base_url}/bot{{token}}/{{method}}")
+    object.__setattr__(PRODUCTION, "file", f"{base_url}/file/bot{{token}}/{{path}}")
 
 
 def relay_app() -> web.Application:
-    app = web.Application()
-    app.router.add_route("*", r"/{name}", custom.CustomRequestHandler, name="webhook_handler")
-    return app
+    return create_app()
 
 
 async def feed_constructor(update: dict) -> None:

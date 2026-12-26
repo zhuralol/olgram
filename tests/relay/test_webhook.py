@@ -1,0 +1,179 @@
+"""The HTTP side of the relay server."""
+import asyncio
+import logging
+from uuid import uuid4
+
+import aiohttp
+import pytest
+from aiogram.client.session import aiohttp as aiogram_session
+from aiohttp.test_utils import TestClient, TestServer
+
+from olgram.models.models import Bot
+from server import custom, webhook
+from tests.support import stack
+from tests.support.updates import message, private_chat, user
+
+PERSON_ID = 7
+SECRET_TEXT = "my secret message"
+
+
+def from_person(text="hi", language_code="ru"):
+    return message(user(PERSON_ID, language_code=language_code), private_chat(PERSON_ID), text)
+
+
+@pytest.fixture
+async def client(tg, database, redis_client):
+    """The server without the helpers of the `relay` fixture; the test may close it earlier"""
+    await custom.init_redis()
+    client = TestClient(TestServer(stack.relay_app()))
+    await client.start_server()
+    yield client
+    await client.close()
+    await custom.close_redis()
+
+
+async def post(client, path, **kwargs) -> int:
+    async with client.post(path, **kwargs) as response:
+        return response.status
+
+
+async def test_unknown_language_still_gets_the_second_text(tg, relay, make_bot):
+    bot = await make_bot(second_text="Thanks")
+
+    await relay(bot, from_person(language_code="xx-unknown"))
+
+    [answer] = await tg.wait_for("sendMessage")
+    assert answer.params["text"] == "Thanks"
+
+
+@pytest.mark.parametrize("code", ["not-a-uuid", str(uuid4())], ids=["malformed", "unknown"])
+async def test_wrong_path_is_not_found(client, code):
+    assert await post(client, f"/{code}", json=from_person()) == 404
+
+
+@pytest.mark.parametrize("token", ["no colon", "", "abc:def"])
+async def test_malformed_token_does_not_break_the_server(tg, client, make_bot, token, caplog):
+    broken = await make_bot(token=token)
+    healthy = await make_bot(token="2000:BBB")
+
+    assert await post(client, f"/{broken.code}", json=from_person()) == 404
+    assert "Traceback" not in caplog.text
+
+    assert await post(client, f"/{healthy.code}", json=from_person()) == 200
+    await tg.wait_for("forwardMessage")
+
+
+async def test_undecryptable_token_does_not_break_the_server(client, make_bot, caplog):
+    bot = await make_bot()
+    await Bot.filter(id=bot.id).update(token="not encrypted")
+
+    assert await post(client, f"/{bot.code}", json=from_person()) == 404
+    assert "Traceback" not in caplog.text
+
+
+@pytest.mark.parametrize("body", [b"", b"{", b"\xff\xfe\xff", b"[1]", b"[" * 200_000],
+                         ids=["empty", "cut", "not text", "not an object", "too deep"])
+async def test_unparsable_body_is_a_bad_request(client, make_bot, body, caplog):
+    bot = await make_bot()
+
+    assert await post(client, f"/{bot.code}", data=body) == 400
+    assert "Traceback" not in caplog.text
+
+
+async def test_invalid_update_is_dropped_without_logging_its_content(tg, client, make_bot, caplog):
+    """Any other status would make Telegram send it again and again"""
+    bot = await make_bot()
+    update = from_person(SECRET_TEXT)
+    del update["message"]["chat"]
+
+    assert await post(client, f"/{bot.code}", json=update) == 200
+
+    await tg.settle()
+    assert tg.calls == []
+    assert "invalid" in caplog.text
+    assert SECRET_TEXT not in caplog.text
+
+
+async def test_all_bots_share_one_session(tg, client, make_bot, monkeypatch):
+    created = []
+
+    def create(*args, **kwargs):
+        created.append(aiohttp.ClientSession(*args, **kwargs))
+        return created[-1]
+
+    monkeypatch.setattr(aiogram_session, "ClientSession", create)
+    bots = [await make_bot(token=f"{1000 + i}:AAA") for i in range(5)]
+
+    await asyncio.gather(*[post(client, f"/{bots[i % 5].code}", json=from_person()) for i in range(20)])
+
+    calls = await tg.wait_for("forwardMessage", count=20)
+    assert {call.token for call in calls} == {f"{1000 + i}:AAA" for i in range(5)}
+    [session] = created
+    assert not session.closed
+    await client.close()
+    assert session.closed
+
+
+async def test_failed_handler_is_logged_without_content(tg, client, make_bot, monkeypatch, caplog):
+    async def fail(received, *args):
+        raise RuntimeError(received.text)
+
+    monkeypatch.setattr(custom, "handle_user_message", fail)
+    bot = await make_bot()
+
+    assert await post(client, f"/{bot.code}", json=from_person(SECRET_TEXT)) == 200
+
+    await tg.settle()
+    [record] = [record for record in caplog.records if record.levelno >= logging.ERROR]
+    assert "RuntimeError" in record.getMessage()
+    assert SECRET_TEXT not in caplog.text
+    assert "1000:AAA" not in caplog.text
+
+
+@pytest.fixture
+def held(monkeypatch):
+    """Hold every message of a person until `release` is set"""
+    class Held:
+        started = asyncio.Event()
+        release = asyncio.Event()
+        cancelled = False
+
+    handle_user_message = custom.handle_user_message
+
+    async def hold(*args):
+        Held.started.set()
+        try:
+            await Held.release.wait()
+        except asyncio.CancelledError:
+            Held.cancelled = True
+            raise
+        await handle_user_message(*args)
+
+    monkeypatch.setattr(custom, "handle_user_message", hold)
+    return Held
+
+
+async def test_answer_does_not_wait_and_cleanup_does(tg, client, make_bot, held):
+    bot = await make_bot()
+
+    assert await post(client, f"/{bot.code}", json=from_person()) == 200
+    await held.started.wait()
+    assert tg.calls == []
+
+    closing = asyncio.create_task(client.close())
+    await asyncio.sleep(0.1)
+    assert not closing.done()
+    held.release.set()
+    await closing
+    assert len(tg.of("forwardMessage")) == 1
+
+
+async def test_cleanup_does_not_wait_forever(tg, client, make_bot, held, monkeypatch):
+    monkeypatch.setattr(webhook, "_FINISH_TIMEOUT", 0.05)
+    bot = await make_bot()
+    await post(client, f"/{bot.code}", json=from_person())
+    await held.started.wait()
+
+    await asyncio.wait_for(client.close(), timeout=2)
+
+    assert held.cancelled
