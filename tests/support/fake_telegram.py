@@ -6,7 +6,7 @@ import itertools
 import json
 import time
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import aiohttp
 from aiohttp import web
@@ -19,6 +19,7 @@ class Call:
     method: str  # lower-cased, e.g. "sendmessage"
     params: dict[str, str]
     result: object = None  # what the bot got in response; None if the call failed or came as a webhook answer
+    uploads: dict[str, bytes] = field(default_factory=dict)  # contents of the uploaded files by parameter name
 
 
 @dataclass
@@ -32,12 +33,14 @@ class FakeTelegram:
     def __init__(self):
         self.base_url = ""
         self.calls: list[Call] = []
+        self.files: dict[str, bytes] = {}  # files that bots can download, by file id
         self._failures: dict[str, list[_Failure]] = defaultdict(list)
         self._results: dict[str, object] = {}
         self._message_ids = itertools.count(1001)
         self._last_call_at = 0.0
         app = web.Application()
         app.router.add_route("*", "/bot{token}/{method}", self._handle)
+        app.router.add_get("/file/bot{token}/{file_id}", self._download)
         self._server = TestServer(app)
 
     async def start(self) -> None:
@@ -104,7 +107,8 @@ class FakeTelegram:
         fields = {**request.query, **await request.post()}
         params = {key: value.filename if isinstance(value, web.FileField) else value
                   for key, value in fields.items()}
-        call = Call(request.match_info["token"], request.match_info["method"].lower(), params)
+        call = Call(request.match_info["token"], request.match_info["method"].lower(), params,
+                    uploads=_uploads(fields))
         self._record(call)
 
         if self._failures[call.method]:
@@ -117,10 +121,16 @@ class FakeTelegram:
         call.result = self._results[call.method] if call.method in self._results else self._default_result(call)
         return web.json_response({"ok": True, "result": call.result})
 
+    async def _download(self, request: web.Request) -> web.Response:
+        return web.Response(body=self.files[request.match_info["file_id"]])
+
     def _default_result(self, call: Call) -> object:
         bot = {"id": int(call.token.split(":")[0]), "is_bot": True, "first_name": "Bot", "username": "test_bot"}
         if call.method == "getme":
             return bot
+        if call.method == "getfile":
+            file_id = call.params["file_id"]
+            return {"file_id": file_id, "file_unique_id": file_id, "file_path": file_id}
         if call.method == "copymessage":
             return {"message_id": next(self._message_ids)}
         if call.method.startswith("send") or call.method == "forwardmessage":
@@ -130,6 +140,15 @@ class FakeTelegram:
             return {"message_id": next(self._message_ids), "date": int(time.time()), "chat": chat, "from": bot,
                     "text": call.params.get("text", "")}
         return True
+
+
+def _uploads(fields: dict) -> dict[str, bytes]:
+    contents = {key: value.file.read() for key, value in fields.items() if isinstance(value, web.FileField)}
+    # A file may also come in a field with any name, which the parameter refers to
+    for key, value in fields.items():
+        if isinstance(value, str) and value.startswith("attach://"):
+            contents[key] = contents.pop(value[len("attach://"):])
+    return contents
 
 
 def _as_param(value: object) -> str:

@@ -1,5 +1,7 @@
 """The only test file that knows the aiogram version."""
+import asyncio
 import importlib
+from contextlib import contextmanager
 
 import aiogram.bot.api
 from aiogram import Bot, Dispatcher, types
@@ -33,6 +35,27 @@ async def feed_constructor(update: dict) -> None:
     Dispatcher.set_current(dp)
     Bot.set_current(bot)
     try:
-        await dp.process_update(types.Update(**update))
+        # In a task of its own, as in polling: the state filter remembers the state in a context variable
+        await asyncio.create_task(dp.process_update(types.Update(**update)))
     finally:
         await bot.session.close()  # the session belongs to the event loop of the current test
+
+
+def forget_dialogs() -> None:
+    """Drop the dialog states of the Olgram bot: they live in memory, shared by all tests"""
+    from olgram.router import dp
+    dp.storage.data.clear()
+
+
+@contextmanager
+def limited_access(admin_ids):
+    """Inside the block only `admin_ids` may use the Olgram bot, as with ADMIN_ID set in main.py"""
+    from olgram.router import dp
+    from olgram.utils.permissions import AccessMiddleware
+
+    middleware = AccessMiddleware(admin_ids)
+    dp.setup_middleware(middleware)
+    try:
+        yield
+    finally:
+        dp.middleware.applications.remove(middleware)

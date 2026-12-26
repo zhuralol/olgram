@@ -1,4 +1,4 @@
-"""The fake Bot API shows both ways to reply under one name, `reply_to_message_id`."""
+"""The fake Bot API hides the differences between clients: how they name a reply and how they attach a file."""
 import json
 
 import aiohttp
@@ -45,3 +45,19 @@ async def test_reply_parameters_in_a_webhook_answer(tg, answer):
     [call] = tg.of("sendMessage")
     assert call.params["chat_id"] == "7"
     assert call.params["reply_to_message_id"] == "5"
+
+
+@pytest.mark.parametrize("fields", [
+    {"photo": b"data"},
+    {"photo": "attach://some_name", "some_name": b"data"},
+], ids=["direct", "attached"])
+async def test_uploaded_file(tg, fields):
+    form = aiohttp.FormData({"chat_id": "7"})
+    for name, value in fields.items():
+        form.add_field(name, value, filename="photo.jpg" if isinstance(value, bytes) else None)
+    async with aiohttp.ClientSession() as session:
+        async with session.post(f"{tg.base_url}/bot1000:AAA/sendPhoto", data=form) as response:
+            assert response.status == 200
+
+    [call] = tg.of("sendPhoto")
+    assert call.uploads == {"photo": b"data"}
