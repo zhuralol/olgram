@@ -1,0 +1,132 @@
+"""A local HTTP server that plays the Telegram Bot API and records every call."""
+from __future__ import annotations
+
+import asyncio
+import itertools
+import json
+import time
+from collections import defaultdict
+from dataclasses import dataclass
+
+import aiohttp
+from aiohttp import web
+from aiohttp.test_utils import TestServer
+
+
+@dataclass
+class Call:
+    token: str
+    method: str  # lower-cased, e.g. "sendmessage"
+    params: dict[str, str]
+    result: object = None  # what the bot got in response; None if the call failed or came as a webhook answer
+
+
+@dataclass
+class _Failure:
+    description: str
+    code: int
+    parameters: dict | None
+
+
+class FakeTelegram:
+    def __init__(self):
+        self.base_url = ""
+        self.calls: list[Call] = []
+        self._failures: dict[str, list[_Failure]] = defaultdict(list)
+        self._results: dict[str, object] = {}
+        self._message_ids = itertools.count(1001)
+        self._last_call_at = 0.0
+        app = web.Application()
+        app.router.add_route("*", "/bot{token}/{method}", self._handle)
+        self._server = TestServer(app)
+
+    async def start(self) -> None:
+        await self._server.start_server()
+        self.base_url = str(self._server.make_url("")).rstrip("/")
+
+    async def stop(self) -> None:
+        await self._server.close()
+
+    def of(self, method: str) -> list[Call]:
+        return [call for call in self.calls if call.method == method.lower()]
+
+    def fail(self, method: str, description: str, code: int = 400, parameters: dict | None = None,
+             times: int = 1) -> None:
+        """Make the next `times` calls of `method` fail"""
+        self._failures[method.lower()] += [_Failure(description, code, parameters)] * times
+
+    def respond(self, method: str, result: object) -> None:
+        """Return `result` from every call of `method` instead of the default"""
+        self._results[method.lower()] = result
+
+    async def wait_for(self, method: str, count: int = 1, timeout: float = 2.0) -> list[Call]:
+        """Wait until `method` was called at least `count` times"""
+        deadline = time.monotonic() + timeout
+        while len(self.of(method)) < count:
+            if time.monotonic() > deadline:
+                raise AssertionError(f"Expected {count} x {method} in {timeout} s, got calls: {self.calls}")
+            await asyncio.sleep(0.01)
+        return self.of(method)
+
+    async def settle(self, quiet: float = 0.15) -> None:
+        """Return once no call arrived for `quiet` seconds"""
+        started_at = time.monotonic()
+        while True:
+            left = max(started_at, self._last_call_at) + quiet - time.monotonic()
+            if left <= 0:
+                return
+            await asyncio.sleep(left)
+
+    async def record_webhook_answer(self, token: str, response: aiohttp.ClientResponse) -> None:
+        """A bot may call a method by putting it in the webhook response: record it like any other call"""
+        if response.content_type == "application/json":
+            body = await response.json()
+            params = {key: _as_param(value) for key, value in (body or {}).items() if value is not None}
+        elif response.content_type == "multipart/form-data":
+            params = {}
+            async for part in aiohttp.MultipartReader.from_response(response):
+                params[part.name] = await part.text()
+        else:
+            return
+        method = params.pop("method", None)
+        if method:
+            self._record(Call(token, method.lower(), params))
+
+    def _record(self, call: Call) -> None:
+        self.calls.append(call)
+        self._last_call_at = time.monotonic()
+
+    async def _handle(self, request: web.Request) -> web.Response:
+        fields = {**request.query, **await request.post()}
+        params = {key: value.filename if isinstance(value, web.FileField) else value
+                  for key, value in fields.items()}
+        call = Call(request.match_info["token"], request.match_info["method"].lower(), params)
+        self._record(call)
+
+        if self._failures[call.method]:
+            failure = self._failures[call.method].pop(0)
+            answer = {"ok": False, "error_code": failure.code, "description": failure.description}
+            if failure.parameters:
+                answer["parameters"] = failure.parameters
+            return web.json_response(answer, status=failure.code)
+
+        call.result = self._results[call.method] if call.method in self._results else self._default_result(call)
+        return web.json_response({"ok": True, "result": call.result})
+
+    def _default_result(self, call: Call) -> object:
+        bot = {"id": int(call.token.split(":")[0]), "is_bot": True, "first_name": "Bot", "username": "test_bot"}
+        if call.method == "getme":
+            return bot
+        if call.method == "copymessage":
+            return {"message_id": next(self._message_ids)}
+        if call.method.startswith("send") or call.method == "forwardmessage":
+            chat_id = int(call.params["chat_id"])
+            chat = {"id": chat_id, "type": "private", "first_name": "Anna"} if chat_id > 0 else \
+                {"id": chat_id, "type": "supergroup", "title": "Ops"}
+            return {"message_id": next(self._message_ids), "date": int(time.time()), "chat": chat, "from": bot,
+                    "text": call.params.get("text", "")}
+        return True
+
+
+def _as_param(value: object) -> str:
+    return value if isinstance(value, str) else json.dumps(value)

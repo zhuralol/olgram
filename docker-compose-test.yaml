@@ -1,0 +1,14 @@
+# Postgres и Redis для автотестов: порты открыты на localhost, данные не сохраняются
+services:
+  postgres:
+    image: postgres:13.4
+    environment:
+      - POSTGRES_USER=test_user
+      - POSTGRES_PASSWORD=test_passwd
+      - POSTGRES_DB=olgram_test
+    ports:
+      - '127.0.0.1:5401:5432'
+  redis:
+    image: redis:7.4
+    ports:
+      - '127.0.0.1:6371:6379'

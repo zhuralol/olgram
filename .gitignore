@@ -16,3 +16,5 @@ mix
 logs/
 cert/*.crt
 cert/*.key
+.venv-legacy
+.superpowers
