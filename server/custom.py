@@ -32,6 +32,9 @@ _RELAYED_TYPES = {
     types.ContentType.LOCATION,
 }
 
+# Starts a relay that the webhook answer does not wait for
+Background = ty.Callable[[ty.Coroutine], None]
+
 _redis: ty.Optional[Redis] = None
 
 
@@ -336,7 +339,7 @@ async def handle_operator_message(message: types.Message, super_chat_id: int, bo
             return await _answer(message, bot.second_text, parse_mode="HTML")
 
 
-async def message_handler(message: types.Message, db_bot: Bot):
+async def message_handler(message: types.Message, db_bot: Bot, background: Background):
     _ = _get_translator(message)
 
     if message.text and message.text == "/start":
@@ -359,22 +362,22 @@ async def message_handler(message: types.Message, db_bot: Bot):
 
     if message.chat.id != super_chat_id:
         # Это обычный чат
-        await handle_user_message(message, super_chat_id, db_bot)
+        background(handle_user_message(message, super_chat_id, db_bot))
     else:
         # Это супер-чат
-        await handle_operator_message(message, super_chat_id, db_bot)
+        background(handle_operator_message(message, super_chat_id, db_bot))
 
 
-async def edited_message_handler(message: types.Message, db_bot: Bot):
+async def edited_message_handler(message: types.Message, db_bot: Bot, background: Background):
     data = await _redis.get(_edit_message_mapping(db_bot.pk, message))
     if not data:
-        return await message_handler(message, db_bot)
+        return await message_handler(message, db_bot, background)
     chat_id, message_id = data.split(";")
     try:
         await message.bot.edit_message_text(message.text, chat_id=chat_id,
                                             message_id=int(message_id), entities=message.entities)
     except Exception:
-        return await message_handler(message, db_bot)
+        return await message_handler(message, db_bot, background)
 
 
 async def receive_invite(message: types.Message, db_bot: Bot):

@@ -20,15 +20,22 @@ from server.custom import build_dispatcher
 
 _logger = logging.getLogger(__name__)
 
-_FINISH_TIMEOUT = 30  # seconds that running handlers get when the server stops
+_ANSWER_TIMEOUT = 55  # seconds; Telegram gives up on an answer after 60
+_FINISH_TIMEOUT = 30  # seconds that running tasks get when the server stops
+_MAX_CONNECTIONS = 1000  # to Telegram, for all bots together
 
 
 class _WebhookHandler:
-    """Answers Telegram at once and processes updates in background tasks. All bots share one HTTP session"""
+    """Passes updates to the dispatcher. All bots share one HTTP session.
+
+    Telegram sends the next update of a bot only after the answer, so the answer waits for the handlers: a migrated
+    chat id, for example, is saved before the first message with it comes. Only the relay of messages does not hold
+    the answer: message_handler gives it to `background`.
+    """
 
     def __init__(self):
         self._dispatcher = build_dispatcher()
-        self._session = AiohttpSession()
+        self._session = AiohttpSession(limit=_MAX_CONNECTIONS)
         self._tasks: ty.Set[asyncio.Task] = set()
 
     async def handle(self, request: web.Request) -> web.Response:
@@ -41,41 +48,49 @@ class _WebhookHandler:
             _logger.error("Bot %s has an unusable token: %s", db_bot.id, type(err).__name__)
             raise web.HTTPNotFound()
 
-        task = asyncio.create_task(self._process(bot, db_bot, _parse_json(await request.read())))
-        self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
+        update = _parse_update(await request.read(), bot, db_bot)
+        if update is not None:
+            task = self._start(self._process(bot, db_bot, update), update, db_bot)
+            await asyncio.wait([task], timeout=_ANSWER_TIMEOUT)  # does not cancel the task
         return web.Response(text="ok")
 
     async def close(self, _app: web.Application) -> None:
-        """Let the running handlers finish, then close the session they use"""
+        """Let the running tasks finish, then close the session they use"""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + _FINISH_TIMEOUT
+        while self._tasks and loop.time() < deadline:  # a finished update may leave a relay behind
+            await asyncio.wait(self._tasks, timeout=deadline - loop.time())
         if self._tasks:
-            _, unfinished = await asyncio.wait(self._tasks, timeout=_FINISH_TIMEOUT)
-            if unfinished:
-                _logger.warning("%d updates were not processed in time", len(unfinished))
-                for task in unfinished:
-                    task.cancel()
-                await asyncio.wait(unfinished)
+            _logger.warning("%d tasks did not finish in time", len(self._tasks))
+            for task in self._tasks:
+                task.cancel()
+            await asyncio.wait(self._tasks)
         await self._session.close()
 
-    async def _process(self, bot: AioBot, db_bot: Bot, data: dict) -> None:
-        # Logs must not contain messages, and the text of an exception may quote them. So Update is parsed here
-        # and not by Dispatcher.feed_raw_update, which logs exceptions in full
-        try:
-            update = Update.model_validate(data, context={"bot": bot})
-        except ValidationError as err:
-            first = err.errors(include_url=False, include_context=False, include_input=False)[0]
-            _logger.error("Dropped an invalid update for bot %s: %s at %s", db_bot.id, first["type"], first["loc"])
-            return
+    async def _process(self, bot: AioBot, db_bot: Bot, update: Update) -> None:
+        def background(job: ty.Coroutine) -> None:
+            self._start(job, update, db_bot)
 
-        try:
-            result = await self._dispatcher.feed_update(bot, update, db_bot=db_bot)
-            if isinstance(result, TelegramMethod):
-                await bot(result)
-        except TelegramAPIError as err:
-            _logger.error("Update %s of bot %s failed: %s", update.update_id, db_bot.id, err)
-        except Exception as err:
-            _logger.error("Update %s of bot %s failed: %s\n%s", update.update_id, db_bot.id, type(err).__name__,
-                          "".join(traceback.format_tb(err.__traceback__)))
+        result = await self._dispatcher.feed_update(bot, update, db_bot=db_bot, background=background)
+        if isinstance(result, TelegramMethod):
+            await bot(result)
+
+    def _start(self, job: ty.Coroutine, update: Update, db_bot: Bot) -> asyncio.Task:
+        task = asyncio.create_task(_log_failure(job, update, db_bot))
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+        return task
+
+
+async def _log_failure(job: ty.Coroutine, update: Update, db_bot: Bot) -> None:
+    # The text of an exception may quote a message, so it is logged only for errors that Telegram describes
+    try:
+        await job
+    except TelegramAPIError as err:
+        _logger.error("Update %s of bot %s failed: %s", update.update_id, db_bot.id, err)
+    except Exception as err:
+        _logger.error("Update %s of bot %s failed: %s\n%s", update.update_id, db_bot.id, type(err).__name__,
+                      "".join(traceback.format_tb(err.__traceback__)))
 
 
 async def _find_bot(code: str) -> ty.Optional[Bot]:
@@ -86,14 +101,21 @@ async def _find_bot(code: str) -> ty.Optional[Bot]:
     return await Bot.filter(code=uuid).first()
 
 
-def _parse_json(body: bytes) -> dict:
+def _parse_update(body: bytes, bot: AioBot, db_bot: Bot) -> ty.Optional[Update]:
+    """None if this is not an update that aiogram knows: with any status but 200 Telegram would send it again"""
     try:
         data = json.loads(body)
     except (ValueError, RecursionError):
         raise web.HTTPBadRequest()
     if not isinstance(data, dict):
         raise web.HTTPBadRequest()
-    return data
+    # Not Dispatcher.feed_raw_update: it logs exceptions in full, and they may quote messages
+    try:
+        return Update.model_validate(data, context={"bot": bot})
+    except ValidationError as err:
+        first = err.errors(include_url=False, include_context=False, include_input=False)[0]
+        _logger.error("Dropped an invalid update for bot %s: %s at %s", db_bot.id, first["type"], first["loc"])
+        return None
 
 
 def create_app() -> web.Application:

@@ -109,6 +109,7 @@ async def test_all_bots_share_one_session(tg, client, make_bot, monkeypatch):
     calls = await tg.wait_for("forwardMessage", count=20)
     assert {call.token for call in calls} == {f"{1000 + i}:AAA" for i in range(5)}
     [session] = created
+    assert session.connector.limit == 1000
     assert not session.closed
     await client.close()
     assert session.closed

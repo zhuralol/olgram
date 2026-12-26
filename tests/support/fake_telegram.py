@@ -36,6 +36,7 @@ class FakeTelegram:
         self.files: dict[str, bytes] = {}  # files that bots can download, by file id
         self._failures: dict[str, list[_Failure]] = defaultdict(list)
         self._results: dict[str, object] = {}
+        self._holds: dict[str, asyncio.Event] = {}
         self._message_ids = itertools.count(1001)
         self._last_call_at = 0.0
         app = web.Application()
@@ -48,6 +49,8 @@ class FakeTelegram:
         self.base_url = str(self._server.make_url("")).rstrip("/")
 
     async def stop(self) -> None:
+        for release in self._holds.values():
+            release.set()
         await self._server.close()
 
     def of(self, method: str) -> list[Call]:
@@ -61,6 +64,11 @@ class FakeTelegram:
     def respond(self, method: str, result: object) -> None:
         """Return `result` from every call of `method` instead of the default"""
         self._results[method.lower()] = result
+
+    def hold(self, method: str) -> asyncio.Event:
+        """Record calls of `method` but do not respond until the returned event is set"""
+        self._holds[method.lower()] = asyncio.Event()
+        return self._holds[method.lower()]
 
     async def wait_for(self, method: str, count: int = 1, timeout: float = 2.0) -> list[Call]:
         """Wait until `method` was called at least `count` times"""
@@ -110,6 +118,8 @@ class FakeTelegram:
         call = Call(request.match_info["token"], request.match_info["method"].lower(), params,
                     uploads=_uploads(fields))
         self._record(call)
+        if call.method in self._holds:
+            await self._holds[call.method].wait()
 
         if self._failures[call.method]:
             failure = self._failures[call.method].pop(0)
