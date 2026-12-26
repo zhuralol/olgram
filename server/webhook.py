@@ -22,6 +22,19 @@ _logger = logging.getLogger(__name__)
 _ANSWER_TIMEOUT = 55  # seconds; Telegram gives up on an answer after 60
 _FINISH_TIMEOUT = 30  # seconds that running tasks get when the server stops
 _MAX_CONNECTIONS = 1000  # to Telegram, for all bots together
+_DNS_CACHE_LIFETIME = 10  # seconds, as aiohttp does by default; aiogram 3 sets an hour
+
+
+class _TelegramSession(AiohttpSession):
+    """Opens a connection for every request.
+
+    Telegram may close an idle connection just when the next request is sent on it. Nobody repeats that request, so
+    the message would be lost. aiogram has no public parameter for this and for the lifetime of DNS answers.
+    """
+
+    def __init__(self):
+        super().__init__(limit=_MAX_CONNECTIONS)
+        self._connector_init.update(force_close=True, ttl_dns_cache=_DNS_CACHE_LIFETIME)
 
 
 class _WebhookHandler:
@@ -34,7 +47,7 @@ class _WebhookHandler:
 
     def __init__(self):
         self._dispatcher = build_dispatcher()
-        self._session = AiohttpSession(limit=_MAX_CONNECTIONS)
+        self._session = _TelegramSession()
         self._tasks: ty.Set[asyncio.Task] = set()
 
     async def handle(self, request: web.Request) -> web.Response:

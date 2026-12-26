@@ -116,6 +116,19 @@ async def test_all_bots_share_one_session(tg, client, make_bot, monkeypatch):
     assert session.closed
 
 
+async def test_connections_to_telegram_are_not_reused(tg, client, make_bot, caplog):
+    """Telegram may close an idle connection just when the next message is sent on it. The message would be lost"""
+    tg.drops_reused_connections = True
+    bot = await make_bot(enable_additional_info=True)
+
+    for text in ("one", "two"):
+        assert await post(client, f"/{bot.code}", json=from_person(text)) == 200
+        await tg.settle()
+
+    assert "ServerDisconnectedError" not in caplog.text
+    assert [call.params["text"].split()[0] for call in tg.of("sendMessage")] == ["one", "two"]
+
+
 async def test_failed_handler_makes_telegram_repeat_the_update(client, make_bot, monkeypatch, caplog):
     bot = await make_bot(group_id=GROUP_ID)
     save = GroupChat.save

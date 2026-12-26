@@ -41,6 +41,8 @@ class FakeTelegram:
         self.base_url = ""
         self.calls: list[Call] = []
         self.files: dict[str, bytes] = {}  # files that bots can download, by file id
+        self.drops_reused_connections = False  # close a connection on its second request, without an answer
+        self._used_connections = set()
         self._failures: dict[str, list[_Failure]] = defaultdict(list)
         self._results: dict[str, object] = {}
         self._holds: dict[str, asyncio.Event] = {}
@@ -119,6 +121,11 @@ class FakeTelegram:
         self._last_call_at = time.monotonic()
 
     async def _handle(self, request: web.Request) -> web.Response:
+        if self.drops_reused_connections:
+            if request.protocol in self._used_connections:
+                request.transport.close()
+                return web.Response()
+            self._used_connections.add(request.protocol)
         fields = {**request.query, **await request.post()}
         params = {key: value.filename if isinstance(value, web.FileField) else value
                   for key, value in fields.items()}
