@@ -234,6 +234,11 @@ async def send_bot_settings_menu(bot: Bot, call: types.CallbackQuery):
                                                            operation="tags",
                                                            chat=empty))
     )
+    keyboard.insert(
+        types.InlineKeyboardButton(text=_("Темы"),
+                                   callback_data=menu_data(level=3, bot_id=bot.id, operation="topics",
+                                                           chat=empty))
+    )
     is_promo = await bot.is_promo()
     if is_promo:
         keyboard.insert(
@@ -265,6 +270,7 @@ async def send_bot_settings_menu(bot: Bot, call: types.CallbackQuery):
     Теги: <b>{6}</b>
     """)).format(thread_turn, info_turn, antiflood_turn, enable_always_second_message, thread_interrupt,  # noqa: E501
                  mailing_turn, tags_turn)
+    text += _("Темы: <b>{0}</b>").format(_("включены") if bot.enable_topics else _("выключены")) + "\n"
 
     if is_promo:
         olgram_turn = _("включена") if bot.enable_olgram_text else _("выключена")
@@ -731,6 +737,10 @@ async def callback(call: types.CallbackQuery, callback_data: MenuCallback, state
         if operation == "tags":
             await bot_actions.tags(bot, call)
             return await send_bot_settings_menu(bot, call)
+        if operation == "topics":
+            if await bot_actions.topics(bot, call):
+                await send_bot_settings_menu(bot, call)
+            return
         if operation == "thread_interrupt":
             await bot_actions.thread_interrupt(bot, call)
             return await send_bot_settings_menu(bot, call)

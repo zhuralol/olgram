@@ -82,8 +82,8 @@ async def test_options(tg, bot, is_promo):
          ("Автоответчик всегда", f"menu:3:{bot.id}:always_second_message:0")],
         [("Рассылка", f"menu:3:{bot.id}:mailing:0"),
          ("Прерывать поток", f"menu:3:{bot.id}:thread_interrupt:0")],
-        *([[("Теги", f"menu:3:{bot.id}:tags:0"), ("Olgram подпись", f"menu:3:{bot.id}:olgram_text:0")], [back]]
-          if is_promo else [[("Теги", f"menu:3:{bot.id}:tags:0"), back]]),
+        [("Теги", f"menu:3:{bot.id}:tags:0"), ("Темы", f"menu:3:{bot.id}:topics:0")],
+        [("Olgram подпись", f"menu:3:{bot.id}:olgram_text:0"), back] if is_promo else [back],
     ]
 
 

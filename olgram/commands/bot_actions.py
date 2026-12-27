@@ -2,12 +2,13 @@
 Здесь работа с конкретным ботом
 """
 import logging
+import typing as ty
 
 from aiogram import types
 from asyncio import sleep
 from datetime import datetime
 from olgram.utils.mix import send_stored_message, stored_file_id
-from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
+from aiogram.exceptions import AiogramError, TelegramAPIError, TelegramRetryAfter
 from aiogram import Bot as AioBot
 from olgram.models.models import Bot, BotStartMessage, BotSecondMessage
 from server.errors import describe, is_person_gone, is_unreachable
@@ -142,6 +143,37 @@ async def mailing(bot: Bot, call: types.CallbackQuery):
 async def tags(bot: Bot, call: types.CallbackQuery):
     bot.enable_tags = not bot.enable_tags
     await bot.save(update_fields=["enable_tags"])
+
+
+async def topics_problem(bot: Bot) -> ty.Optional[str]:
+    """Что мешает включить темы"""
+    group = await bot.group_chat
+    if not group:
+        return _("Сначала привяжите бота к группе: меню бота → Чат")
+    try:
+        async with AioBot(bot.decrypted_token()) as a_bot:
+            chat = await a_bot.get_chat(group.chat_id)
+            member = await a_bot.get_chat_member(group.chat_id, a_bot.id)
+    except AiogramError as err:
+        logging.error("Failed to check the group of bot %s: %s", bot.id, describe(err))
+        return _("Бот не видит эту группу. Добавьте его в группу ещё раз")
+    if not chat.is_forum:
+        return _("Включите темы в настройках группы и попробуйте ещё раз")
+    if not getattr(member, "can_manage_topics", False):
+        return _("Сделайте бота администратором группы с правом управлять темами")
+    return None
+
+
+async def topics(bot: Bot, call: types.CallbackQuery) -> bool:
+    """Включить или выключить темы. False - не получилось, пользователь уже знает почему"""
+    if not bot.enable_topics:
+        problem = await topics_problem(bot)
+        if problem:
+            await call.answer(problem, show_alert=True)
+            return False
+    bot.enable_topics = not bot.enable_topics
+    await bot.save(update_fields=["enable_topics"])
+    return True
 
 
 async def go_mailing(bot: Bot, context: dict) -> int:
