@@ -7,6 +7,7 @@ from contextlib import AsyncExitStack, suppress
 from aiogram.types import BotCommand, ErrorEvent
 from tortoise import Tortoise
 
+from olgram.models.models import Bot
 from olgram.router import bot, dp
 from olgram.settings import TORTOISE_ORM, OlgramSettings
 from olgram.utils.permissions import AccessMiddleware
@@ -22,7 +23,7 @@ import olgram.commands.promo  # noqa: F401
 import olgram.commands.admin  # noqa: F401
 from locales.locale import _
 
-from server.server import start_server
+from server.server import start_server, update_webhooks
 
 _FINISH_TIMEOUT = 10  # секунд на завершение хендлеров Olgram при остановке, потом они отменяются
 
@@ -55,6 +56,11 @@ async def stop_polling(polling: asyncio.Task):
     if not polling.done():
         await dp.stop_polling()
     await polling  # если polling завершился с ошибкой, она появится здесь
+
+
+async def cancel_and_wait(task: asyncio.Task):
+    task.cancel()
+    await asyncio.wait([task])
 
 
 def cancel_on_signals(task: asyncio.Task):
@@ -92,6 +98,8 @@ async def run(with_olgram: bool, with_server: bool):
         if with_olgram:
             print("Run olgram polling")
             await bot.delete_webhook()  # иначе getUpdates не работает
+            # Боты, добавленные старой версией, зарегистрированы без секрета. Olgram работает, не дожидаясь их
+            resources.push_async_callback(cancel_and_wait, asyncio.create_task(update_webhooks(await Bot.all())))
             # allowed_updates=None: не менять настройку, которую помнит Telegram
             polling = asyncio.create_task(dp.start_polling(bot, allowed_updates=None, handle_signals=False,
                                                            close_bot_session=False,

@@ -61,6 +61,10 @@ class Bot(Model):
         cryptor = DatabaseSettings.cryptor()
         return cryptor.encrypt(token)
 
+    def webhook_secret(self) -> str:
+        """Telegram sends it with every update of this bot. The owner of the bot cannot see it"""
+        return DatabaseSettings.cryptor().sign(f"webhook:{self.code}")
+
     async def super_chat_id(self):
         group_chat = await self.group_chat
         if group_chat:

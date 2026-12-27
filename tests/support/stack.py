@@ -22,6 +22,11 @@ def relay_app() -> web.Application:
     return create_app()
 
 
+def webhook_headers(bot) -> dict:
+    """What Telegram adds to every request to the webhook of this bot"""
+    return {"X-Telegram-Bot-Api-Secret-Token": bot.webhook_secret()}
+
+
 async def feed_constructor(update: dict) -> None:
     """Pass an update to the Olgram bot, as polling does"""
     # Imported here so that relay tests do not depend on the constructor

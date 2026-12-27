@@ -36,7 +36,7 @@ async def client(tg, database, redis_client):
 
 
 async def post(client, bot, update) -> int:
-    async with client.post(f"/{bot.code}", json=update) as response:
+    async with client.post(f"/{bot.code}", json=update, headers=stack.webhook_headers(bot)) as response:
         return response.status
 
 

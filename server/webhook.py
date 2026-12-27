@@ -1,5 +1,6 @@
 """HTTP side of the relay server: from a webhook request to the dispatcher."""
 import asyncio
+import hmac
 import json
 import logging
 import typing as ty
@@ -22,6 +23,7 @@ _logger = logging.getLogger(__name__)
 _ANSWER_TIMEOUT = 55  # seconds; Telegram gives up on an answer after 60
 _FINISH_TIMEOUT = 30  # seconds that running tasks get when the server stops
 _MAX_CONNECTIONS = 1000  # to Telegram, for all bots together
+_SECRET_HEADER = "X-Telegram-Bot-Api-Secret-Token"
 _DNS_CACHE_LIFETIME = 10  # seconds, as aiohttp does by default; aiogram 3 sets an hour
 
 
@@ -54,6 +56,10 @@ class _WebhookHandler:
         db_bot = await _find_bot(request.match_info["code"])
         if db_bot is None:
             raise web.HTTPNotFound()
+        if not _is_from_telegram(request, db_bot):
+            # Telegram keeps a refused update and sends it again, so it is not lost if the webhook is updated soon
+            _logger.warning("Refused an update for bot %s: no valid secret", db_bot.id)
+            raise web.HTTPForbidden()
         try:
             bot = AioBot(db_bot.decrypted_token(), session=self._session)
         except (TokenValidationError, ValueError) as err:  # ValueError: the token cannot be decrypted
@@ -113,6 +119,12 @@ async def _find_bot(code: str) -> ty.Optional[Bot]:
     except ValueError:
         return None
     return await Bot.filter(code=uuid).first()
+
+
+def _is_from_telegram(request: web.Request, db_bot: Bot) -> bool:
+    """The address of a webhook is not a secret, so an update proves its origin with the header"""
+    received = request.headers.get(_SECRET_HEADER, "")
+    return hmac.compare_digest(received.encode("utf-8", "surrogateescape"), db_bot.webhook_secret().encode())
 
 
 def _parse_update(body: bytes, bot: AioBot, db_bot: Bot) -> ty.Optional[Update]:

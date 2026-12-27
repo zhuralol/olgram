@@ -33,8 +33,9 @@ async def client(tg, database, redis_client):
     await custom.close_redis()
 
 
-async def post(client, path, **kwargs) -> int:
-    async with client.post(path, **kwargs) as response:
+async def post(client, bot, **kwargs) -> int:
+    """Post to the webhook of the bot as Telegram does"""
+    async with client.post(f"/{bot.code}", headers=stack.webhook_headers(bot), **kwargs) as response:
         return response.status
 
 
@@ -49,7 +50,34 @@ async def test_unknown_language_still_gets_the_second_text(tg, relay, make_bot):
 
 @pytest.mark.parametrize("code", ["not-a-uuid", str(uuid4())], ids=["malformed", "unknown"])
 async def test_wrong_path_is_not_found(client, code):
-    assert await post(client, f"/{code}", json=from_person()) == 404
+    async with client.post(f"/{code}", json=from_person()) as response:
+        assert response.status == 404
+
+
+@pytest.mark.parametrize("headers", [
+    {}, {"X-Telegram-Bot-Api-Secret-Token": ""}, {"X-Telegram-Bot-Api-Secret-Token": "wrong"},
+    {"X-Telegram-Bot-Api-Secret-Token": "\u00e9"},
+], ids=["missing", "empty", "wrong", "not ascii"])
+async def test_update_without_the_secret_is_refused(tg, client, make_bot, headers):
+    bot = await make_bot(group_id=GROUP_ID)
+    update = message(user(100), group(GROUP_ID), migrate_to_chat_id=-1002)
+
+    async with client.post(f"/{bot.code}", json=update, headers=headers) as response:
+        assert response.status == 403
+
+    await tg.settle()
+    assert tg.calls == []
+    assert await GroupChat.exists(chat_id=GROUP_ID)
+
+
+async def test_secret_of_another_bot_is_refused(tg, client, make_bot):
+    bot, other = await make_bot(), await make_bot(token="2000:BBB")
+
+    async with client.post(f"/{bot.code}", json=from_person(), headers=stack.webhook_headers(other)) as response:
+        assert response.status == 403
+
+    await tg.settle()
+    assert tg.calls == []
 
 
 @pytest.mark.parametrize("token", ["no colon", "", "abc:def"])
@@ -57,10 +85,10 @@ async def test_malformed_token_does_not_break_the_server(tg, client, make_bot, t
     broken = await make_bot(token=token)
     healthy = await make_bot(token="2000:BBB")
 
-    assert await post(client, f"/{broken.code}", json=from_person()) == 404
+    assert await post(client, broken, json=from_person()) == 404
     assert "Traceback" not in caplog.text
 
-    assert await post(client, f"/{healthy.code}", json=from_person()) == 200
+    assert await post(client, healthy, json=from_person()) == 200
     await tg.wait_for("forwardMessage")
 
 
@@ -68,7 +96,7 @@ async def test_undecryptable_token_does_not_break_the_server(client, make_bot, c
     bot = await make_bot()
     await Bot.filter(id=bot.id).update(token="not encrypted")
 
-    assert await post(client, f"/{bot.code}", json=from_person()) == 404
+    assert await post(client, bot, json=from_person()) == 404
     assert "Traceback" not in caplog.text
 
 
@@ -77,7 +105,7 @@ async def test_undecryptable_token_does_not_break_the_server(client, make_bot, c
 async def test_unparsable_body_is_a_bad_request(client, make_bot, body, caplog):
     bot = await make_bot()
 
-    assert await post(client, f"/{bot.code}", data=body) == 400
+    assert await post(client, bot, data=body) == 400
     assert "Traceback" not in caplog.text
 
 
@@ -87,7 +115,7 @@ async def test_invalid_update_is_dropped_without_logging_its_content(tg, client,
     update = from_person(SECRET_TEXT)
     del update["message"]["chat"]
 
-    assert await post(client, f"/{bot.code}", json=update) == 200
+    assert await post(client, bot, json=update) == 200
 
     await tg.settle()
     assert tg.calls == []
@@ -105,7 +133,7 @@ async def test_all_bots_share_one_session(tg, client, make_bot, monkeypatch):
     monkeypatch.setattr(aiogram_session, "ClientSession", create)
     bots = [await make_bot(token=f"{1000 + i}:AAA") for i in range(5)]
 
-    await asyncio.gather(*[post(client, f"/{bots[i % 5].code}", json=from_person()) for i in range(20)])
+    await asyncio.gather(*[post(client, bots[i % 5], json=from_person()) for i in range(20)])
 
     calls = await tg.wait_for("forwardMessage", count=20)
     assert {call.token for call in calls} == {f"{1000 + i}:AAA" for i in range(5)}
@@ -122,7 +150,7 @@ async def test_connections_to_telegram_are_not_reused(tg, client, make_bot, capl
     bot = await make_bot(enable_additional_info=True)
 
     for text in ("one", "two"):
-        assert await post(client, f"/{bot.code}", json=from_person(text)) == 200
+        assert await post(client, bot, json=from_person(text)) == 200
         await tg.settle()
 
     assert "ServerDisconnectedError" not in caplog.text
@@ -141,7 +169,7 @@ async def test_addresses_of_telegram_are_not_kept_for_an_hour(tg, client, make_b
     another = TestClient(TestServer(stack.relay_app()))  # the session of `client` already exists
     await another.start_server()
 
-    assert await post(another, f"/{(await make_bot()).code}", json=from_person()) == 200
+    assert await post(another, await make_bot(), json=from_person()) == 200
     await tg.wait_for("forwardMessage")
     await another.close()
 
@@ -162,14 +190,14 @@ async def test_failed_handler_makes_telegram_repeat_the_update(client, make_bot,
     monkeypatch.setattr(GroupChat, "save", fail_once)
     update = message(user(100), group(GROUP_ID), migrate_to_chat_id=-1002)
 
-    async with client.post(f"/{bot.code}", json=update) as response:
+    async with client.post(f"/{bot.code}", json=update, headers=stack.webhook_headers(bot)) as response:
         assert response.status == 500
         assert await response.text() == "500: Internal Server Error"
     assert "RuntimeError" in caplog.text
     assert SECRET_TEXT not in caplog.text
     assert "1000:AAA" not in caplog.text
 
-    assert await post(client, f"/{bot.code}", json=update) == 200
+    assert await post(client, bot, json=update) == 200
     assert await GroupChat.exists(chat_id=-1002)
 
 
@@ -178,7 +206,7 @@ async def test_failed_answer_to_start_is_only_logged(tg, client, make_bot, caplo
     bot = await make_bot()
     tg.fail("sendMessage", "Forbidden: bot was blocked by the user", code=403)
 
-    assert await post(client, f"/{bot.code}", json=from_person("/start")) == 200
+    assert await post(client, bot, json=from_person("/start")) == 200
 
     assert "bot was blocked by the user" in caplog.text
     assert len(tg.of("sendMessage")) == 1
@@ -191,7 +219,7 @@ async def test_failed_relay_is_logged_without_content(tg, client, make_bot, monk
     monkeypatch.setattr(custom, "handle_user_message", fail)
     bot = await make_bot()
 
-    assert await post(client, f"/{bot.code}", json=from_person(SECRET_TEXT)) == 200
+    assert await post(client, bot, json=from_person(SECRET_TEXT)) == 200
 
     await tg.settle()
     [record] = [record for record in caplog.records if record.levelno >= logging.ERROR]
@@ -226,7 +254,7 @@ def held(monkeypatch):
 async def test_answer_does_not_wait_and_cleanup_does(tg, client, make_bot, held):
     bot = await make_bot()
 
-    assert await post(client, f"/{bot.code}", json=from_person()) == 200
+    assert await post(client, bot, json=from_person()) == 200
     await held.started.wait()
     assert tg.calls == []
 
@@ -241,7 +269,7 @@ async def test_answer_does_not_wait_and_cleanup_does(tg, client, make_bot, held)
 async def test_cleanup_does_not_wait_forever(tg, client, make_bot, held, monkeypatch):
     monkeypatch.setattr(webhook, "_FINISH_TIMEOUT", 0.05)
     bot = await make_bot()
-    await post(client, f"/{bot.code}", json=from_person())
+    await post(client, bot, json=from_person())
     await held.started.wait()
 
     await asyncio.wait_for(client.close(), timeout=2)

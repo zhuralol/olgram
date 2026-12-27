@@ -111,3 +111,38 @@ async def test_admin_id_limits_access(tg, database):
 
     assert sent_texts(tg) == ["Владелец бота ограничил доступ к этому функционалу 😞"]
     assert popups(tg) == ["Владелец бота ограничил доступ к этому функционалу😞"]
+
+
+@pytest.mark.parametrize("mode, is_updated", [([], True), (["--noserver"], True), (["--onlyserver"], False)])
+async def test_olgram_updates_webhooks_at_start(tg, database, make_bot, mode, is_updated):
+    bot = await make_bot()
+    tg.respond("getWebhookInfo", {"url": f"https://example.org:443/{bot.code}", "has_custom_certificate": False,
+                                  "pending_update_count": 0})
+    tg.hold("getUpdates")
+    port = unused_port()
+    async with _running(tg, port, *mode) as process:
+        if is_updated:
+            await asyncio.wait_for(process.stdout.readuntil(b"Webhooks: 1 updated, 0 not used, 0 failed"), timeout=20)
+        else:
+            await _eventually_answers(port)
+            await tg.settle()
+
+        process.send_signal(signal.SIGTERM)
+        _, errors = await asyncio.wait_for(process.communicate(), timeout=10)
+
+    assert (process.returncode, errors.decode()) == (0, "")
+    assert len(tg.of("setWebhook")) == int(is_updated)
+
+
+async def test_stops_while_webhooks_are_updated(tg, database, make_bot):
+    await make_bot()
+    tg.hold("getWebhookInfo")
+    tg.hold("getUpdates")
+    async with _running(tg, unused_port(), "--noserver") as process:
+        await tg.wait_for("getWebhookInfo", timeout=20)
+        await tg.wait_for("getUpdates", timeout=10)  # Olgram works meanwhile
+
+        process.send_signal(signal.SIGTERM)
+        _, errors = await asyncio.wait_for(process.communicate(), timeout=10)
+
+    assert (process.returncode, errors.decode()) == (0, "")

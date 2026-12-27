@@ -104,7 +104,7 @@ async def relay(tg, database, redis_client):
     await client.start_server()
 
     async def post(bot: Bot, update: dict) -> int:
-        async with client.post(f"/{bot.code}", json=update) as response:
+        async with client.post(f"/{bot.code}", json=update, headers=stack.webhook_headers(bot)) as response:
             await tg.record_webhook_answer(bot.decrypted_token(), response)
             return response.status
 

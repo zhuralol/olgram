@@ -3,6 +3,19 @@
 Olgram now runs on Python 3.12, aiogram 3, redis-py and pycryptodome. There are
 no database changes.
 
+The relay now accepts an update only if it carries the secret that Telegram got
+when the webhook of the bot was registered. At every start the Olgram bot
+(`olgrambot`) registers the webhooks of all bots again with their secrets.
+Messages that wait at Telegram are kept.
+
+- All webhooks move to `WEBHOOK_HOST:WEBHOOK_PORT`, also those that still use an
+  older domain.
+- A bot whose owner now uses it with another service is left alone.
+- The secrets are made from `TOKEN_ENCRYPTION_KEY`.
+- **Never start the Olgram bot with a copy of the real database** on a machine
+  with internet access: it would move the webhooks of all real bots to that
+  machine. If that happens, restart `olgrambot` on the real server.
+
 ## Status: not ready to release
 
 Two checks have **not been done**. Both must pass before the release:
@@ -212,7 +225,7 @@ step 3 before both pass.
 
 ### 3. Build and start the new version
 
-Bring the new code (branch `aiogram3`) **into this same directory**. It has not
+Bring the new code (branch `main`) **into this same directory**. It has not
 been pushed to any remote yet. Do not deploy into a new directory: Docker Compose
 would treat it as a new project, with empty database volumes, no `release.env`
 and no `cert/`. Put your local changes back. If you set them aside with
@@ -234,7 +247,8 @@ time is only a few minutes old, wait and look again.
 **Downtime.** The bots do not answer from the moment nginx stops until it starts
 again. Expect about a minute: 10 seconds for the messages in progress, 10 more to
 stop the old version, 15 to 30 for the new one to start, and the time to stop
-nginx and Redis and to copy the Redis data. The last part depends on the size of
+nginx and Redis, to register the webhooks (20 bots at a time, not measured) and
+to copy the Redis data. The last part depends on the size of
 the data and was not measured on the server. A rehearsal with little data and
 stand-in applications that start in 10 seconds took 36 seconds. The build and the
 download come first and do not count. Telegram keeps the messages meanwhile and
@@ -254,6 +268,14 @@ wait_for_relay() {
   done
   stop "$1 did not start, nginx is still stopped. See: docker compose logs $1"
 }
+wait_for_webhooks() {
+  for _ in {1..90}; do
+    line=$(docker compose logs --no-log-prefix --since "$started" olgrambot </dev/null | grep '^Webhooks:' || true)
+    if [ -n "$line" ]; then echo "$line"; return; fi
+    sleep 2
+  done
+  echo "WARNING: the webhooks are not registered yet. See: docker compose logs olgrambot" >&2
+}
 [ -f backup/images-pre-stage1.tar ] || stop "step 1 is not done"
 [ -f backup/olgram-pre-stage1.dump ] || stop "step 2 is not done"
 
@@ -270,9 +292,11 @@ copy="backup/redis-data-$(date +%Y%m%d-%H%M%S)"
 docker cp "$(docker compose ps -aq redis):/bitnami/redis/data" "$copy.partial"
 mv "$copy.partial" "$copy"
 
+started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 docker compose up -d --no-build --no-deps redis olgram1 olgram2 olgrambot
 wait_for_relay olgram1
 wait_for_relay olgram2
+wait_for_webhooks
 docker compose start nginx
 echo "STEP 3 OK"
 )
@@ -282,6 +306,14 @@ echo "STEP 3 OK"
 (`docker compose ps -a nginx`). If it does not, no bot answers. Telegram keeps
 messages for 24 hours at most, so do not leave it like that: fix the cause and
 run the block again, or roll back.
+
+**Look at the line `Webhooks: N updated, N not used, N failed`.** `not used` are
+bots whose token was revoked or that work with another service. A `failed` bot
+gets no messages: its number is in the log of `olgrambot`. Telegram keeps its
+messages for 24 hours at most, so fix the cause and run
+`docker compose restart olgrambot`: it registers all webhooks again. Do the same
+if the block warned that the webhooks are not registered yet and the line does
+not appear in the log.
 
 Then watch the logs (Ctrl+C to leave):
 
@@ -321,6 +353,9 @@ is killed only after 2 minutes (`stop_grace_period`). Wait for it.
    docker compose logs --since 15m olgram1 olgram2 olgrambot | grep -E "ERROR|CRITICAL|WARNING|Traceback"
    ```
 
+   `Refused an update for bot N: no valid secret` that keeps coming for the same
+   bot means that its webhook is not registered: restart `olgrambot`.
+
 3. The relay answers through nginx. Use your `WEBHOOK_HOST` and `WEBHOOK_PORT`.
    The answer must be `404`. It must be a POST: a GET gives 405.
 
@@ -338,7 +373,8 @@ is killed only after 2 minutes (`stop_grace_period`). Wait for it.
 
 ## Roll back
 
-There are no database changes to undo, and no need to restore the dump. The Redis
+There are no database changes to undo, and no need to restore the dump. The old
+version ignores the secrets of the webhooks, so they can stay. The Redis
 data stays in place too: the block only copies it.
 
 As in step 3, do not roll back during a mailing if you can wait. The downtime is
@@ -510,6 +546,7 @@ database and a public HTTPS address. Never use the production `BOT_TOKEN`.
 | Mailing with a location | |
 | Inline template | |
 | A second language (texts and user info line) | |
+| A restart of `olgrambot` prints `Webhooks: 1 updated`, and messages still arrive | |
 | `docker compose stop` ends without errors | |
 
 Date and who ran it:
@@ -526,6 +563,8 @@ Date and who ran it:
   example to `/chatid`. Menus still go to General. Feedback bots behave as
   before.
 - Mailing a location now works.
+- "Выйти из всех чатов" ("Leave all chats") no longer affects other bots that use
+  the same groups.
 - If the server or the Olgram bot cannot start, the process now exits with an
   error and Docker restarts it. Look for `Restarting` in `docker compose ps`.
 - Stopping the application can take up to 2 minutes while messages in progress
@@ -555,9 +594,3 @@ until aiogram is updated:
   nothing.
 - **A completely new kind of update**: it is ignored, with a
   `RuntimeWarning: Detected unknown update type` in the log.
-
-## Known bug, not fixed
-
-**"Выйти из всех чатов" ("Leave all chats")** in a bot's chat menu also deletes
-**other bots** that have the same group selected. Do not use it on a group that
-more than one bot uses.
