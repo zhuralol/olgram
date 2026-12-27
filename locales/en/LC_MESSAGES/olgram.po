@@ -820,3 +820,71 @@ msgid ""
 "Напишите мне в личные сообщения: анонимные администраторы для меня неразличимы"
 msgstr ""
 "Send me a private message: I cannot tell anonymous administrators apart"
+
+#: server/topics.py
+msgid "Не удаётся доставить сообщение в тему. Проверьте, что в группе включены темы, а бот — администратор с правом управлять темами. Пока сообщения приходят сюда: чтобы ответить, используйте «Ответить»."
+msgstr "Cannot deliver a message to its topic. Check that the group has topics enabled and the bot is an administrator who can manage topics. For now messages come here: use “Reply” to answer."
+
+#: server/topic_replies.py
+msgid "Этот тип сообщений нельзя переслать"
+msgstr "Messages of this type cannot be forwarded"
+
+#: server/topic_replies.py
+msgid "Теги выключены в настройках бота"
+msgstr "Tags are off in the bot settings"
+
+#: server/topic_replies.py
+msgid "Комментарий пришёл позже альбома: остальные файлы уже отправлены"
+msgstr "The comment came after the album: the other files are already sent"
+
+#: server/topic_replies.py
+msgid "Часть альбома не удалось отправить"
+msgstr "Part of the album could not be sent"
+
+#: server/topic_replies.py
+msgid "Не удалось изменить сообщение у пользователя"
+msgstr "Could not edit the message the user has"
+
+#: server/topic_replies.py
+msgid "Не удалось удалить сообщение у пользователя"
+msgstr "Could not delete the message the user has"
+
+#: olgram/commands/bot_actions.py
+msgid "Сначала привяжите бота к группе: меню бота → Чат"
+msgstr "First connect the bot to a group: bot menu → Chat"
+
+#: olgram/commands/bot_actions.py
+msgid "Бот не видит эту группу. Добавьте его в группу ещё раз"
+msgstr "The bot cannot see this group. Add it to the group again"
+
+#: olgram/commands/bot_actions.py
+msgid "Включите темы в настройках группы и попробуйте ещё раз"
+msgstr "Enable topics in the group settings and try again"
+
+#: olgram/commands/bot_actions.py
+msgid "Сделайте бота администратором группы с правом управлять темами"
+msgstr "Make the bot a group administrator who can manage topics"
+
+#: olgram/commands/menu.py
+msgid "Темы"
+msgstr "Topics"
+
+#: olgram/commands/menu.py
+msgid "Темы: <b>{0}</b>"
+msgstr "Topics: <b>{0}</b>"
+
+#: server/custom.py
+msgid "<b>Политика конфиденциальности</b>\n\nЭтот бот не хранит ваши сообщения, имя пользователя и @username. При отправке сообщения (кроме команд /start и /security_policy) ваш идентификатор пользователя сохраняется в базе данных бессрочно, чтобы ваша переписка с оператором оставалась в одном месте.\n\nОператор <b>видит</b> ваше имя.\n\n"
+msgstr "<b>Privacy policy</b>\n\nThis bot does not store your messages, name or @username. When you send a message (except the commands /start and /security_policy), your user ID is stored in the database indefinitely, so that your conversation with the operator stays in one place.\n\nThe operator <b>sees</b> your name.\n\n"
+
+#: server/operators.py
+msgid "Тег выставлен"
+msgstr "Tag set"
+
+#: server/operators.py
+msgid "Тег убран"
+msgstr "Tag removed"
+
+#: server/operators.py
+msgid "<i>Невозможно переслать сообщение</i>"
+msgstr "<i>Cannot forward the message</i>"

@@ -1,4 +1,4 @@
-"""Details that a change of the aiogram version could alter. These tests passed on aiogram 2.13 as well."""
+"""Details that a change of the aiogram version could alter. Most of these tests passed on aiogram 2.13 as well."""
 import pytest
 
 from olgram.models.models import BotSecondMessage
@@ -21,14 +21,12 @@ async def test_live_photo_is_relayed_as_a_photo(tg, relay, make_bot):
     await tg.wait_for("forwardMessage")
 
 
-async def test_round_video_is_ignored(tg, relay, make_bot):
+async def test_round_video_is_relayed(tg, relay, make_bot):
     bot = await make_bot()
 
-    assert await relay(bot, from_person(
-        video_note={"file_id": "v", "file_unique_id": "v", "length": 100, "duration": 1})) == 200
+    await relay(bot, from_person(video_note={"file_id": "v", "file_unique_id": "v", "length": 100, "duration": 1}))
 
-    await tg.settle()
-    assert tg.calls == []
+    await tg.wait_for("forwardMessage")
 
 
 async def test_confirmation_in_a_forum_goes_to_the_general_topic(tg, relay, make_bot, redis_client):

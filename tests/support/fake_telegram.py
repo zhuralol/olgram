@@ -157,6 +157,10 @@ class FakeTelegram:
             return {"file_id": file_id, "file_unique_id": file_id, "file_path": file_id}
         if call.method == "copymessage":
             return {"message_id": next(self._message_ids)}
+        if call.method == "copymessages":
+            return [{"message_id": next(self._message_ids)} for _ in json.loads(call.params["message_ids"])]
+        if call.method == "createforumtopic":
+            return {"message_thread_id": next(self._message_ids), "name": call.params["name"], "icon_color": 0}
         if call.method.startswith("send") or call.method == "forwardmessage":
             chat_id = int(call.params["chat_id"])
             chat = {"id": chat_id, "type": "private", "first_name": "Anna"} if chat_id > 0 else \

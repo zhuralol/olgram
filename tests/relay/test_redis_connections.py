@@ -3,14 +3,14 @@ import asyncio
 
 import pytest
 
-from server import custom, webhook
+from server import custom, storage, webhook
 from tests.support.updates import message, private_chat, user
 from tests.support.wait import eventually
 
 
 @pytest.fixture
 def two_connections(monkeypatch):
-    monkeypatch.setattr(custom, "_REDIS_CONNECTIONS", 2, raising=False)
+    monkeypatch.setattr(storage, "_REDIS_CONNECTIONS", 2)
 
 
 async def _all_authors_are_saved(redis_client, bot, calls):
@@ -25,7 +25,7 @@ async def _all_authors_are_saved(redis_client, bot, calls):
 
 
 async def test_many_relays_share_few_connections(tg, two_connections, relay, make_bot, redis_client, monkeypatch):
-    monkeypatch.setattr(webhook, "_RELAYS_PER_BOT", 1000, raising=False)
+    monkeypatch.setattr(webhook, "_RELAYS_PER_BOT", 1000)
     bot = await make_bot()
     people = range(1000, 1150)
     release = tg.hold("forwardMessage")
