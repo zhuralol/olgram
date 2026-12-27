@@ -84,7 +84,9 @@ Check these, still on the old version:
    Keep these changes when you update the code. If the server has its own compose
    file, give it the two changes of the new one: the image
    `bitnamilegacy/redis:7.4.1` and `stop_grace_period: 120s` on `olgram1`,
-   `olgram2` and `olgrambot`. If `CUSTOM_CERT` is set, the
+   `olgram2` and `olgrambot`. The new file also keeps `BOT_TOKEN` and
+   `TOKEN_ENCRYPTION_KEY` away from Postgres and Redis: Redis has no `env_file`,
+   and Postgres gets empty values. If `CUSTOM_CERT` is set, the
    `olgram1`, `olgram2` and `olgrambot` services need `/cert` mounted: without it
    the container cannot create the certificate and restarts in a loop.
 
@@ -328,8 +330,8 @@ docker compose logs -f olgram1 olgram2 olgrambot
   is killed, so the 10 seconds after the stop of nginx are its time to finish.
 - `pull redis` downloads `bitnamilegacy/redis:7.4.1`, the same version from the
   new address. The data volume and its path stay the same.
-- nginx is started again, not rebuilt: nothing in it changed, and at the start it
-  finds the new addresses of the containers.
+- nginx is started again, not rebuilt: its changes can wait (step 5), and at the
+  start it finds the new addresses of the containers.
 - Startup takes 15 to 30 seconds (the start script waits 10 seconds, then runs
   the migrations). The block waits for the relays up to 2 minutes each. It does
   not check the Olgram bot: step 4 does.
@@ -371,10 +373,28 @@ is killed only after 2 minutes (`stop_grace_period`). Wait for it.
 
 5. Watch the logs and `logs/errors.log` (nginx) for the first day.
 
+### 5. After a few days without problems
+
+Not urgent, and each step works on its own:
+
+- **Hide the settings from Postgres.** `docker compose up -d --no-build --no-deps postgres`
+  recreates its container with the new settings. The data stays; the bots do not
+  work for some seconds.
+- **nginx.** Its new configuration no longer writes the addresses of webhooks to
+  `logs/access.log`. Copy the lines `log_format no_path` and `access_log` into the
+  server's `nginx/nginx.conf`, then run `docker compose build nginx` and
+  `docker compose up -d --no-deps nginx`. If a program reads this log, tell it
+  about the new format. Delete the old logs: they hold these addresses. Nothing
+  limits the size of the logs, so set up a rotation.
+- **Accept the release:** delete the `olgram-backup/*` images, `backup/` and its
+  copy on the other machine. They hold secrets. There is no way back after that.
+
 ## Roll back
 
 There are no database changes to undo, and no need to restore the dump. The old
-version ignores the secrets of the webhooks, so they can stay. The Redis
+version ignores the secrets of the webhooks, so they can stay. But it does not
+know the authors of messages that came while the new version ran: operators
+cannot reply to those through the bot. Replies to older messages work. The Redis
 data stays in place too: the block only copies it.
 
 As in step 3, do not roll back during a mailing if you can wait. The downtime is
@@ -563,6 +583,15 @@ Date and who ran it:
   example to `/chatid`. Menus still go to General. Feedback bots behave as
   before.
 - Mailing a location now works.
+- An operator can reply only to messages in the chat that the bot uses now. After
+  a change of the operator chat, replies in the old one no longer work, and sent
+  replies can no longer be edited there.
+- `/security_policy` says how long data is kept.
+- If several chats in the "Чат" menu have the same name, it shows their numbers.
+  The menu lists the chosen chat and the 49 newest others.
+- `/addbot` and `/mybots` do not work for anonymous group administrators: Telegram
+  gives all of them the same number, so they shared one list of bots.
+- `/delpromo` works again.
 - "Выйти из всех чатов" ("Leave all chats") no longer affects other bots that use
   the same groups.
 - If the server or the Olgram bot cannot start, the process now exits with an
@@ -582,14 +611,14 @@ until aiogram is updated:
   ERROR    Dropped an invalid update for bot <number>: union_tag_invalid at ('message', 'forward_origin')
   ```
 
-  The Olgram bot **stops receiving updates**: it asks for the same update again
-  and again, and the log repeats
+  The Olgram bot skips it too:
 
   ```
-  ERROR    Failed to fetch updates - ClientDecodeError: ClientDecodeError, 1 errors, first: union_tag_invalid at ('result', 0, 'message', 'forward_origin')
+  ERROR    Skipped update <number> of Olgram: union_tag_invalid at ('message', 'forward_origin')
   ```
 
-  Only an aiogram update fixes this. The end of the line differs by case.
+  Only an aiogram update makes such messages work. The end of the line differs by
+  case.
 - **A completely new kind of message**: the relay does not forward it and logs
   nothing.
 - **A completely new kind of update**: it is ignored, with a
