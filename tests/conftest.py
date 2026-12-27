@@ -9,7 +9,7 @@ from pathlib import Path
 _REDIS_URL = "redis://localhost:6371/0"
 os.environ.update({
     "BOT_TOKEN": "999:OLGRAM",
-    "TOKEN_ENCRYPTION_KEY": "k",
+    "TOKEN_ENCRYPTION_KEY": "k" * 32,
     "O_LANG": "ru",
     "WEBHOOK_HOST": "example.org",
     "WEBHOOK_PORT": "443",

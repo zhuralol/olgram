@@ -148,6 +148,8 @@ class DatabaseSettings(AbstractSettings):
     @lru_cache
     def cryptor(cls) -> Cryptor:
         password = cls._get_env("TOKEN_ENCRYPTION_KEY")
+        if len(password) < 32:
+            raise ValueError("TOKEN_ENCRYPTION_KEY is too short. Generate one: openssl rand -hex 32")
         return Cryptor(password)
 
 

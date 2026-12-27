@@ -9,7 +9,7 @@ from tortoise import Tortoise
 
 from olgram.models.models import Bot
 from olgram.router import bot, dp
-from olgram.settings import TORTOISE_ORM, OlgramSettings
+from olgram.settings import TORTOISE_ORM, DatabaseSettings, OlgramSettings
 from olgram.utils.permissions import AccessMiddleware
 from server.custom import close_redis, init_redis
 from server.errors import describe, hide_exception_texts
@@ -80,6 +80,7 @@ def cancel_on_signals(task: asyncio.Task):
 async def run(with_olgram: bool, with_server: bool):
     """Работать до сигнала или до ошибки polling"""
     hide_exception_texts()
+    DatabaseSettings.cryptor()  # с негодным ключом лучше не запускаться, чем не суметь добавить бота
     cancel_on_signals(asyncio.current_task())
 
     # При выходе всё закрывается в обратном порядке: сначала то, что пользуется остальным

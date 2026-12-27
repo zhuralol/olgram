@@ -1,16 +1,47 @@
+import pytest
+
+from olgram.settings import DatabaseSettings
 from olgram.utils.crypto import Cryptor
 
 TOKEN = "123456789:AAAA-abc123_AbcdEFghijKLMnopqrstu12"
 
 
-def test_token_encryption_is_stable():
-    assert Cryptor("k").encrypt(TOKEN) == (
-        "ZoEMdeXFffNcGmTMoWGGdcSHEUqydDVf5jyy2OMHfdW12ZXLLRL9LTMoTWIywTPOFgb+MflkGwe38K5/V/FPHQ==")
+def test_token_of_an_older_version_is_read():
+    old = "ZoEMdeXFffNcGmTMoWGGdcSHEUqydDVf5jyy2OMHfdW12ZXLLRL9LTMoTWIywTPOFgb+MflkGwe38K5/V/FPHQ=="
+    assert Cryptor("k").decrypt(old) == TOKEN
 
 
 def test_decryption_returns_the_original_token():
-    cryptor = Cryptor("k")
-    assert cryptor.decrypt(cryptor.encrypt(TOKEN)) == TOKEN
+    encrypted = Cryptor("k").encrypt(TOKEN)
+
+    assert Cryptor("k").decrypt(encrypted) == TOKEN
+    assert len(encrypted) <= 200  # the size of the database column
+
+
+def test_same_token_gives_the_same_ciphertext():
+    """The database finds duplicates by it"""
+    assert Cryptor("k").encrypt(TOKEN) == Cryptor("k").encrypt(TOKEN)
+
+
+def test_similar_tokens_have_nothing_in_common():
+    first, second = Cryptor("k").encrypt(TOKEN), Cryptor("k").encrypt(TOKEN[:-1] + "3")
+    assert first[3:15] != second[3:15]
+
+
+def test_changed_ciphertext_or_another_password_is_refused():
+    encrypted = Cryptor("k").encrypt(TOKEN)
+    changed = encrypted[:-6] + ("A" if encrypted[-6] != "A" else "B") + encrypted[-5:]
+
+    with pytest.raises(ValueError):
+        Cryptor("k").decrypt(changed)
+    with pytest.raises(ValueError):
+        Cryptor("k2").decrypt(encrypted)
+
+
+def test_short_key_is_refused(monkeypatch):
+    monkeypatch.setenv("TOKEN_ENCRYPTION_KEY", "k" * 31)
+    with pytest.raises(ValueError, match="too short"):
+        DatabaseSettings.cryptor.__wrapped__(DatabaseSettings)
 
 
 def test_signature_is_stable_and_depends_on_the_password():

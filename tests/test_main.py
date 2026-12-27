@@ -156,3 +156,12 @@ async def test_stops_while_webhooks_are_updated(tg, database, make_bot):
         _, errors = await asyncio.wait_for(process.communicate(), timeout=10)
 
     assert (process.returncode, errors.decode()) == (0, "")
+
+
+async def test_does_not_start_with_a_short_key(tg, database):
+    async with _running(tg, unused_port(), TOKEN_ENCRYPTION_KEY="short") as process:
+        _, errors = await asyncio.wait_for(process.communicate(), timeout=20)
+
+    assert process.returncode == 1
+    assert "TOKEN_ENCRYPTION_KEY is too short" in errors.decode()
+    assert tg.calls == []

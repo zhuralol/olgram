@@ -1,9 +1,11 @@
 import asyncio
 from tortoise import Tortoise
 from olgram.migrations.custom import migrate
+from olgram.settings import DatabaseSettings
 
 
 async def main():
+    DatabaseSettings.cryptor()  # проверить ключ до запуска остальных контейнеров
     try:
         await migrate()
     finally:
