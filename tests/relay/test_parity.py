@@ -33,7 +33,7 @@ async def test_round_video_is_ignored(tg, relay, make_bot):
 
 async def test_confirmation_in_a_forum_goes_to_the_general_topic(tg, relay, make_bot, redis_client):
     bot = await make_bot(group_id=GROUP_ID)
-    redis_client.set(f"{bot.id}_555", str(PERSON_ID))
+    redis_client.set(f"{bot.id}_{GROUP_ID}_555", str(PERSON_ID))
     forum = group(GROUP_ID, is_forum=True)
     target = {**message(bot_user(), forum, "hi")["message"], "message_id": 555}
 

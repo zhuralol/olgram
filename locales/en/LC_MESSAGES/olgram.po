@@ -704,25 +704,6 @@ msgstr "The bot owner has restricted access to this functionality 😞"
 msgid "Владелец бота ограничил доступ к этому функционалу😞"
 msgstr "The owner of the bot has restricted access to this function😞"
 
-#: server/custom.py:57
-msgid ""
-"<b>Политика конфиденциальности</b>\n"
-"\n"
-"Этот бот не хранит ваши сообщения, имя пользователя и @username. При "
-"отправке сообщения (кроме команд /start и /security_policy) ваш "
-"идентификатор пользователя записывается в кеш на некоторое время и потом "
-"удаляется из кеша. Этот идентификатор используется для общения с "
-"оператором.\n"
-"\n"
-msgstr ""
-"<b>Privacy Policy</b>.\n"
-"\n"
-"This bot does not store your messages, username and @username. When you send "
-"a message (except for /start and /security_policy), your username is cached "
-"for a while and then deleted from the cache. This ID is used for "
-"communicating with the operator\n"
-"\n"
-
 #: server/custom.py:62
 msgid ""
 "При отправке сообщения (кроме команд /start и /security_policy) оператор "
@@ -751,10 +732,6 @@ msgid ""
 "указал при создании бота. Ваш идентификатор пользователя может быть записан "
 "в базу данных на долгое время"
 msgstr "Mailing enabled for this bot"
-
-#: server/custom.py:73
-msgid "В этом боте нет массовой рассылки сообщений"
-msgstr "Mailing disabled for this bot"
 
 #: server/custom.py:83
 msgid "Сообщение от пользователя "
@@ -811,3 +788,35 @@ msgstr "Privacy Policy"
 #~ "\n"
 #~ "\n"
 #~ "This bot was created using @OlgramBot"
+
+#: server/custom.py
+msgid ""
+"<b>Политика конфиденциальности</b>\n"
+"\n"
+"Этот бот не хранит ваши сообщения, имя пользователя и @username. При отправке сообщения (кроме команд /start и /security_policy) ваш идентификатор пользователя записывается в кеш и удаляется из него через 180 дней после вашего последнего сообщения. Этот идентификатор используется для общения с оператором. Если оператор заблокирует вас, идентификатор останется в базе данных до разблокировки или удаления бота.\n"
+"\n"
+msgstr ""
+"<b>Privacy Policy</b>\n"
+"\n"
+"This bot does not store your messages, your name or your @username. When you send a message (except for /start and /security_policy), your user ID is saved in a cache and deleted from it 180 days after your last message. This ID is used for communicating with the operator. If the operator blocks you, the ID stays in the database until you are unblocked or the bot is deleted.\n"
+"\n"
+
+#: server/custom.py
+msgid ""
+"Оператор может добавить к вашему идентификатору короткую метку (тег), она хранится 180 дней.\n"
+"\n"
+msgstr ""
+"The operator can add a short label (tag) to your ID. It is stored for 180 days.\n"
+"\n"
+
+#: server/custom.py
+msgid ""
+"В этом боте нет массовой рассылки сообщений. Если она была включена раньше, ваш идентификатор пользователя мог остаться в базе данных"
+msgstr ""
+"Mailing is disabled for this bot. If it was enabled before, your user ID may still be in the database"
+
+#: olgram/commands/bots.py
+msgid ""
+"Напишите мне в личные сообщения: анонимные администраторы для меня неразличимы"
+msgstr ""
+"Send me a private message: I cannot tell anonymous administrators apart"

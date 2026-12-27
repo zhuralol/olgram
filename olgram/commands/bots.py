@@ -24,6 +24,17 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+ANONYMOUS = F.sender_chat  # анонимный администратор группы или канал: у них всех один и тот же from_user
+
+
+@dp.message(F.text, ANONYMOUS, Command("mybots", "addbot", ignore_case=True))
+async def anonymous_admin(message: types.Message):
+    """
+    Владельца ботов нужно отличать от других людей
+    """
+    await message.answer(_("Напишите мне в личные сообщения: анонимные администраторы для меня неразличимы"))
+
+
 token_pattern = r'[0-9]{8,10}:[a-zA-Z0-9_-]{35}'
 
 
@@ -62,7 +73,7 @@ async def add_bot(message: types.Message, state: FSMContext):
     await state.set_state("add_bot")
 
 
-@dp.message(StateFilter("add_bot"), TEXT_BUT_NOT_COMMAND)
+@dp.message(StateFilter("add_bot"), ~ANONYMOUS, TEXT_BUT_NOT_COMMAND)
 async def bot_added(message: types.Message, state: FSMContext):
     """
     Пользователь добавляет бота и мы ждём от него токен

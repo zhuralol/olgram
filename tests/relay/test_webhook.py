@@ -144,6 +144,22 @@ async def test_all_bots_share_one_session(tg, client, make_bot, monkeypatch):
     assert session.closed
 
 
+async def test_busy_bot_does_not_hold_up_others(tg, client, make_bot):
+    busy, quiet = await make_bot(), await make_bot(token="2000:BBB")
+    release = tg.hold("forwardMessage")
+
+    await asyncio.gather(*[post(client, busy, json=from_person()) for _ in range(25)])
+    await tg.wait_for("forwardMessage", count=20)
+    await tg.settle()
+    assert len(tg.of("forwardMessage")) == 20  # the rest wait for their turn
+
+    assert await post(client, quiet, json=from_person()) == 200
+    assert (await tg.wait_for("forwardMessage", count=21))[-1].token == "2000:BBB"
+
+    release.set()
+    await tg.wait_for("forwardMessage", count=26)
+
+
 async def test_connections_to_telegram_are_not_reused(tg, client, make_bot, caplog):
     """Telegram may close an idle connection just when the next message is sent on it. The message would be lost"""
     tg.drops_reused_connections = True

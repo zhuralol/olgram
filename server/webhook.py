@@ -5,6 +5,7 @@ import json
 import logging
 import typing as ty
 from uuid import UUID
+from weakref import WeakValueDictionary
 
 from aiogram import Bot as AioBot
 from aiogram.client.session.aiohttp import AiohttpSession
@@ -23,6 +24,7 @@ _logger = logging.getLogger(__name__)
 _ANSWER_TIMEOUT = 55  # seconds; Telegram gives up on an answer after 60
 _FINISH_TIMEOUT = 30  # seconds that running tasks get when the server stops
 _MAX_CONNECTIONS = 1000  # to Telegram, for all bots together
+_RELAYS_PER_BOT = 20  # at once, so that a busy bot does not take the connections of others
 _SECRET_HEADER = "X-Telegram-Bot-Api-Secret-Token"
 _DNS_CACHE_LIFETIME = 10  # seconds, as aiohttp does by default; aiogram 3 sets an hour
 
@@ -51,6 +53,8 @@ class _WebhookHandler:
         self._dispatcher = build_dispatcher()
         self._session = _TelegramSession()
         self._tasks: ty.Set[asyncio.Task] = set()
+        # By bot id. An entry lives as long as some relay of the bot refers to it
+        self._relay_slots: ty.MutableMapping[int, asyncio.Semaphore] = WeakValueDictionary()
 
     async def handle(self, request: web.Request) -> web.Response:
         db_bot = await _find_bot(request.match_info["code"])
@@ -89,7 +93,8 @@ class _WebhookHandler:
 
     async def _process(self, bot: AioBot, db_bot: Bot, update: Update) -> None:
         def background(job: ty.Coroutine) -> None:
-            self._start(job, update, db_bot)
+            slots = self._relay_slots.setdefault(db_bot.id, asyncio.Semaphore(_RELAYS_PER_BOT))
+            self._start(_in_turn(slots, job), update, db_bot)
 
         result = await self._dispatcher.feed_update(bot, update, db_bot=db_bot, background=background)
         if isinstance(result, TelegramMethod):
@@ -101,6 +106,14 @@ class _WebhookHandler:
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
         return task
+
+
+async def _in_turn(slots: asyncio.Semaphore, job: ty.Coroutine) -> None:
+    try:
+        async with slots:
+            await job
+    finally:
+        job.close()  # if the turn never came
 
 
 async def _succeeds(job: ty.Coroutine, update: Update, db_bot: Bot) -> bool:

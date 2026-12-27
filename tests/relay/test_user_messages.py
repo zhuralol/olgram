@@ -190,6 +190,8 @@ async def test_security_policy_is_not_relayed(tg, relay, make_bot):
     await tg.settle()
     [text] = sent_to(tg, PERSON_ID)
     assert "Политика конфиденциальности" in text
+    assert "180 дней" in text
+    assert "заблокирует" in text
     assert len(tg.calls) == 1
 
 
@@ -231,3 +233,17 @@ async def test_two_bots_at_once_do_not_mix(tg, relay, make_bot):
         ("1000:AAA", "forwardmessage", "100", str(to_first["message"]["message_id"])),
         ("2000:BBB", "forwardmessage", "200", str(to_second["message"]["message_id"])),
     ]
+
+
+@pytest.mark.parametrize("language_code, words", [("ru", "180 дней"), ("en", "180 days"), ("uk", "180 днів"),
+                                                  ("zh", "180 天")])
+async def test_security_policy_is_translated(tg, relay, make_bot, language_code, words):
+    bot = await make_bot(enable_tags=True)
+
+    await relay(bot, message(user(PERSON_ID, language_code=language_code), private_chat(PERSON_ID),
+                             "/security_policy"))
+
+    [answer] = await tg.wait_for("sendMessage")
+    assert answer.params["text"].count(words) == 2  # the cache and the tag
+    is_russian = "Оператор может" in answer.params["text"]
+    assert is_russian == (language_code == "ru")

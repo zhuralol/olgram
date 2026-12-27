@@ -1,5 +1,6 @@
 import logging
 import typing as ty
+from datetime import datetime, timedelta, timezone
 
 from aiogram import Dispatcher, F as Magic
 from aiogram import types
@@ -39,6 +40,9 @@ Background = ty.Callable[[ty.Coroutine], None]
 _REDIS_CONNECTIONS = 50
 _REDIS_TIMEOUT = 60  # seconds to wait for a free connection, for a new one and for an answer
 
+# How far the date of a message and the time of its key may be apart: Telegram and Redis may be slow
+_KEY_DELAY = timedelta(minutes=10)
+
 _redis: ty.Optional[Redis] = None
 
 
@@ -63,7 +67,11 @@ async def close_redis():
         _redis = None
 
 
-def _message_unique_id(bot_id: int, message_id: int) -> str:
+def _message_unique_id(bot_id: int, chat_id: int, message_id: int) -> str:
+    return f"{bot_id}_{chat_id}_{message_id}"  # every chat numbers its messages from 1
+
+
+def _old_message_unique_id(bot_id: int, message_id: int) -> str:
     return f"{bot_id}_{message_id}"
 
 
@@ -100,6 +108,30 @@ async def _answer(message: types.Message, text: str, parse_mode: ty.Optional[str
     await message.bot.send_message(message.chat.id, text, parse_mode=parse_mode)
 
 
+async def _remember_author(bot: Bot, super_chat_id: int, sent: ty.Union[types.Message, types.MessageId],
+                           message: types.Message):
+    """Save who wrote the message that the bot has sent to the operators"""
+    await _redis.set(_message_unique_id(bot.pk, super_chat_id, sent.message_id), message.chat.id,
+                     px=ServerSettings.redis_timeout_ms())
+
+
+async def _find_author(bot: Bot, sent: types.Message) -> ty.Optional[str]:
+    """Who wrote the message that the bot has sent to the operators"""
+    author = await _redis.get(_message_unique_id(bot.pk, sent.chat.id, sent.message_id))
+    if author:
+        return author
+
+    # TODO: remove 180 days after the release of stage 1, when all these keys are gone.
+    # Such a key has no chat, and the number may belong to a message in a chat that the bot used before. Then the key
+    # was not written at the time of this message
+    old_key = _old_message_unique_id(bot.pk, sent.message_id)
+    author, time_left = await _redis.get(old_key), await _redis.pttl(old_key)
+    if not author or time_left < 0:
+        return None
+    written_at = datetime.now(timezone.utc) - timedelta(milliseconds=ServerSettings.redis_timeout_ms() - time_left)
+    return author if abs(written_at - sent.date) < _KEY_DELAY else None
+
+
 async def _side_job(job: ty.Awaitable):
     """Wait for work whose failure must not stop the relay"""
     try:
@@ -112,8 +144,12 @@ def _on_security_policy(message: types.Message, bot):
     _ = _get_translator(message)
     text = _("<b>Политика конфиденциальности</b>\n\n"
              "Этот бот не хранит ваши сообщения, имя пользователя и @username. При отправке сообщения (кроме команд "
-             "/start и /security_policy) ваш идентификатор пользователя записывается в кеш на некоторое время и потом "
-             "удаляется из кеша. Этот идентификатор используется для общения с оператором.\n\n")
+             "/start и /security_policy) ваш идентификатор пользователя записывается в кеш и удаляется из него через "
+             "180 дней после вашего последнего сообщения. Этот идентификатор используется для общения с оператором. "
+             "Если оператор заблокирует вас, идентификатор останется в базе данных до разблокировки или удаления "
+             "бота.\n\n")
+    if bot.enable_tags:
+        text += _("Оператор может добавить к вашему идентификатору короткую метку (тег), она хранится 180 дней.\n\n")
     if bot.enable_additional_info:
         text += _("При отправке сообщения (кроме команд /start и /security_policy) оператор <b>видит</b> ваши имя "
                   "пользователя, @username и идентификатор пользователя в силу настроек, которые оператор указал при "
@@ -126,7 +162,8 @@ def _on_security_policy(message: types.Message, bot):
         text += _("В этом боте включена массовая рассылка в силу настроек, которые оператор указал при создании бота. "
                   "Ваш идентификатор пользователя может быть записан в базу данных на долгое время")
     else:
-        text += _("В этом боте нет массовой рассылки сообщений")
+        text += _("В этом боте нет массовой рассылки сообщений. Если она была включена раньше, ваш идентификатор "
+                  "пользователя мог остаться в базе данных")
 
     return SendMessage(chat_id=message.chat.id,
                        text=text,
@@ -157,8 +194,7 @@ async def send_user_message(message: types.Message, super_chat_id: int, bot, tag
         else:  # Не добавлять информацию в конец текста, информация отдельным сообщением
             new_message = await message.bot.send_message(super_chat_id, text=user_info)
             new_message_2 = await message.copy_to(super_chat_id, reply_parameters=_reply_to(new_message.message_id))
-            await _redis.set(_message_unique_id(bot.pk, new_message_2.message_id), message.chat.id,
-                             px=ServerSettings.redis_timeout_ms())
+            await _remember_author(bot, super_chat_id, new_message_2, message)
     elif tag:
         # добавлять тег в конец текста
         if message.content_type == types.ContentType.TEXT and len(message.text) + len(tag) < 4093:
@@ -166,8 +202,7 @@ async def send_user_message(message: types.Message, super_chat_id: int, bot, tag
         else:
             new_message = await message.bot.send_message(super_chat_id, text=tag)
             new_message_2 = await message.copy_to(super_chat_id, reply_parameters=_reply_to(new_message.message_id))
-            await _redis.set(_message_unique_id(bot.pk, new_message_2.message_id), message.chat.id,
-                             px=ServerSettings.redis_timeout_ms())
+            await _remember_author(bot, super_chat_id, new_message_2, message)
     else:
         try:
             new_message = await message.forward(super_chat_id)
@@ -176,8 +211,7 @@ async def send_user_message(message: types.Message, super_chat_id: int, bot, tag
                 raise
             new_message = await message.copy_to(super_chat_id)
 
-    await _redis.set(_message_unique_id(bot.pk, new_message.message_id), message.chat.id,
-                     px=ServerSettings.redis_timeout_ms())
+    await _remember_author(bot, super_chat_id, new_message, message)
     return new_message
 
 
@@ -210,12 +244,10 @@ async def send_to_superchat(is_super_group: bool, message: types.Message, super_
                                                             reply_parameters=_reply_to(thread_first_message))
                         new_message_2 = await message.bot.send_message(
                             super_chat_id, reply_parameters=_reply_to(new_message.message_id), text=tag)
-                        await _redis.set(_message_unique_id(bot.pk, new_message_2.message_id), message.chat.id,
-                                         px=ServerSettings.redis_timeout_ms())
+                        await _remember_author(bot, super_chat_id, new_message_2, message)
                 else:
                     new_message = await message.copy_to(super_chat_id, reply_parameters=_reply_to(thread_first_message))
-                await _redis.set(_message_unique_id(bot.pk, new_message.message_id), message.chat.id,
-                                 px=ServerSettings.redis_timeout_ms())
+                await _remember_author(bot, super_chat_id, new_message, message)
             except TelegramBadRequest:
                 new_message = await send_user_message(message, super_chat_id, bot, tag)
                 await _redis.set(
@@ -285,7 +317,7 @@ async def handle_operator_message(message: types.Message, super_chat_id: int, bo
             return  # нас интересуют только ответы на сообщения бота
 
         # В супер-чате кто-то ответил на сообщение пользователя, нужно переслать тому пользователю
-        chat_id = await _redis.get(_message_unique_id(bot.pk, message.reply_to_message.message_id))
+        chat_id = await _find_author(bot, message.reply_to_message)
         if not chat_id:
             channel = message.reply_to_message.forward_from_chat
             if not channel:
@@ -376,7 +408,7 @@ async def message_handler(message: types.Message, db_bot: Bot, background: Backg
 
 async def edited_message_handler(message: types.Message, db_bot: Bot, background: Background):
     data = await _redis.get(_edit_message_mapping(db_bot.pk, message))
-    if not data:
+    if not data or message.chat.id != await db_bot.super_chat_id():  # the operators may have moved to another chat
         return await message_handler(message, db_bot, background)
     chat_id, message_id = data.split(";")
     try:
@@ -395,7 +427,6 @@ async def receive_invite(message: types.Message, db_bot: Bot):
             await chat.save()
             if chat not in await db_bot.group_chats.all():
                 await db_bot.group_chats.add(chat)
-                await db_bot.save()
             break
 
 
@@ -406,7 +437,6 @@ async def receive_group_create(message: types.Message, db_bot: Bot):
     await chat.save()
     if chat not in await db_bot.group_chats.all():
         await db_bot.group_chats.add(chat)
-        await db_bot.save()
 
 
 async def receive_left(message: types.Message, db_bot: Bot):
@@ -417,7 +447,7 @@ async def receive_left(message: types.Message, db_bot: Bot):
             bot_group_chat = await db_bot.group_chat
             if bot_group_chat == chat:
                 db_bot.group_chat = None
-            await db_bot.save()
+                await db_bot.save(update_fields=["group_chat_id"])
 
 
 async def receive_inline(inline_query: types.InlineQuery, db_bot: Bot):

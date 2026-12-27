@@ -54,7 +54,7 @@ async def test_last_message_marker_lives_for_3_hours(relay, make_bot, stored):
 
 async def test_tag_lives_for_180_days(relay, make_bot, redis_client, stored):
     bot = await make_bot(group_id=GROUP_ID, enable_tags=True)
-    redis_client.set(f"{bot.id}_555", str(PERSON_ID))
+    redis_client.set(f"{bot.id}_{GROUP_ID}_555", str(PERSON_ID))
 
     await relay(bot, from_operator("/tag vip", 555))
 
@@ -63,7 +63,7 @@ async def test_tag_lives_for_180_days(relay, make_bot, redis_client, stored):
 
 async def test_edit_mapping_lives_for_180_days(tg, relay, make_bot, redis_client, stored):
     bot = await make_bot(group_id=GROUP_ID)
-    redis_client.set(f"{bot.id}_555", str(PERSON_ID))
+    redis_client.set(f"{bot.id}_{GROUP_ID}_555", str(PERSON_ID))
     update = from_operator("hello", 555)
 
     await relay(bot, update)

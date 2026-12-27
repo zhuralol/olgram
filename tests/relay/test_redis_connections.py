@@ -3,7 +3,7 @@ import asyncio
 
 import pytest
 
-from server import custom
+from server import custom, webhook
 from tests.support.updates import message, private_chat, user
 from tests.support.wait import eventually
 
@@ -17,13 +17,15 @@ async def _all_authors_are_saved(redis_client, bot, calls):
     async def all_saved():
         if not all(call.result for call in calls):
             return False
-        authors = redis_client.mget([f"{bot.id}_{call.result['message_id']}" for call in calls])
+        keys = [f"{bot.id}_{call.params['chat_id']}_{call.result['message_id']}" for call in calls]
+        authors = redis_client.mget(keys)
         return authors == [call.params["from_chat_id"] for call in calls]
 
     await eventually(all_saved)
 
 
-async def test_many_relays_share_few_connections(tg, two_connections, relay, make_bot, redis_client):
+async def test_many_relays_share_few_connections(tg, two_connections, relay, make_bot, redis_client, monkeypatch):
+    monkeypatch.setattr(webhook, "_RELAYS_PER_BOT", 1000, raising=False)
     bot = await make_bot()
     people = range(1000, 1150)
     release = tg.hold("forwardMessage")

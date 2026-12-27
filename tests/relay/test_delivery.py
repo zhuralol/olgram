@@ -73,7 +73,7 @@ def from_operator(chat, reply_to_id=None, **content):
 def remembered(redis_client):
     """Wait until the author of every message that the bot put in the operator chat is in Redis"""
     async def check(bot, calls):
-        keys = [f"{bot.id}_{call.result['message_id']}" for call in calls]
+        keys = [f"{bot.id}_{call.params['chat_id']}_{call.result['message_id']}" for call in calls]
 
         async def all_saved():
             return redis_client.mget(keys) == [str(PERSON_ID)] * len(keys)
@@ -118,7 +118,7 @@ async def test_message_reaches_the_operators(tg, relay, make_bot, redis_client, 
 @every_content
 async def test_reply_reaches_the_person(tg, relay, make_bot, redis_client, content):
     bot = await make_bot(group_id=GROUP_ID)
-    redis_client.set(f"{bot.id}_555", str(PERSON_ID))
+    redis_client.set(f"{bot.id}_{GROUP_ID}_555", str(PERSON_ID))
     update = from_operator(group(GROUP_ID), reply_to_id=555, **content)
 
     await relay(bot, update)
@@ -186,7 +186,7 @@ async def test_long_text_and_its_addition(tg, relay, make_bot, redis_client, rem
 
 async def test_tag_without_text_removes_the_tag(tg, relay, make_bot, redis_client):
     bot = await make_bot(group_id=GROUP_ID, enable_tags=True)
-    redis_client.set(f"{bot.id}_555", str(PERSON_ID))
+    redis_client.set(f"{bot.id}_{GROUP_ID}_555", str(PERSON_ID))
     redis_client.set(f"tag_{bot.id}_{PERSON_ID}", "vip")
 
     await relay(bot, from_operator(group(GROUP_ID), 555, text="/tag"))

@@ -45,14 +45,14 @@ async def sent_reply(client, tg, make_bot, redis_client):
     """The bot and an operator's reply that was already copied to the person as message 700"""
     bot = await make_bot(group_id=GROUP_ID)
     update = from_operator("helo")
-    redis_client.set(f"{bot.id}_555", str(PERSON_ID))
+    redis_client.set(f"{bot.id}_{GROUP_ID}_555", str(PERSON_ID))
     redis_client.set(f"em_{bot.id}_{GROUP_ID}_{update['message']['message_id']}", f"{PERSON_ID};700")
     return bot, update
 
 
 async def test_migration_is_saved_before_the_answer(client, tg, make_bot, redis_client, monkeypatch):
     bot = await make_bot(group_id=GROUP_ID)
-    redis_client.set(f"{bot.id}_555", str(PERSON_ID))
+    redis_client.set(f"{bot.id}_-1002_555", str(PERSON_ID))
     save = GroupChat.save
 
     async def slow_save(self, *args, **kwargs):
