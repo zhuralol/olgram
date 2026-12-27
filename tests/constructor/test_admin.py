@@ -3,7 +3,7 @@ from uuid import uuid4
 
 import pytest
 
-from olgram.models.models import DefaultAnswer, Promo, User
+from olgram.models.models import Bot, DefaultAnswer, Promo, User
 from olgram.settings import OlgramSettings
 from tests.support.screen import sent_texts
 from tests.support.stack import feed_constructor
@@ -70,6 +70,26 @@ async def test_notifyowner(tg, make_bot):
     [notice, report] = tg.of("sendMessage")[2:]
     assert (notice.params["chat_id"], notice.params["text"]) == (str(OWNER_ID), "Please update the bot")
     assert (report.params["chat_id"], report.params["text"]) == (str(SUPERVISOR_ID), "Отправлено")
+
+
+async def test_delpromo(tg, make_bot):
+    bot = await make_bot(owner_id=2, enable_olgram_text=False)
+    promo = await Promo.create(owner=await bot.owner)
+
+    await write(f"/delpromo {promo.code}")
+
+    assert sent_texts(tg) == ["Промокод отозван"]
+    assert not await Promo.exists()
+    assert (await Bot.get(id=bot.id)).enable_olgram_text
+
+
+async def test_delpromo_with_an_unused_code(tg):
+    promo = await Promo.create()
+
+    await write(f"/delpromo {promo.code}")
+
+    assert sent_texts(tg) == ["Промокод отозван"]
+    assert not await Promo.exists()
 
 
 async def test_setpromo_accepts_a_code_once(tg):

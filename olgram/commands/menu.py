@@ -1,5 +1,6 @@
 import logging
 import re
+from collections import Counter
 from io import BytesIO
 from olgram.router import bot as olgram_bot, dp
 from datetime import datetime, timedelta, timezone
@@ -27,6 +28,20 @@ def _matches(pattern: str):
 
 
 TEXT_BUT_NOT_COMMAND = _matches("^[^/].+")
+
+
+MAX_CHATS_IN_MENU = 50  # Telegram не принимает больше 100 кнопок, а добавить бота в свой чат может кто угодно
+
+
+async def _get_own_bot(message: types.Message, state: FSMContext) -> ty.Optional[Bot]:
+    """
+    Бот, о котором идёт диалог. Если у него уже другой владелец или его удалили, диалог завершается
+    """
+    bot = await Bot.get_or_none(id=(await state.get_data()).get("bot_id"), owner__telegram_id=message.from_user.id)
+    if not bot:
+        await state.clear()
+        await message.answer(_("У вас нет прав на этого бота"))
+    return bot
 
 
 async def send_bots_menu(chat_id: int, user_id: int, call=None):
@@ -66,11 +81,17 @@ async def send_chats_menu(bot: Bot, call: types.CallbackQuery):
     await call.answer()
     keyboard = Keyboard(row_width=2)
 
-    chats = await bot.group_chats.all()
+    chats = await bot.group_chats.all().order_by("-id")
+    chats.sort(key=lambda chat: chat.id != bot.group_chat_id)  # выбранный чат первый, потом самые новые
+    chats = chats[:MAX_CHATS_IN_MENU]
+    names = Counter(chat.name.strip().casefold() for chat in chats)
 
     for chat in chats:
+        text = button_text_limit(chat.name)
+        if names[chat.name.strip().casefold()] > 1:  # кто-то мог назвать свой чат так же, как чат операторов
+            text += f" ({chat.chat_id})"
         keyboard.insert(
-            types.InlineKeyboardButton(text=button_text_limit(chat.name),
+            types.InlineKeyboardButton(text=text,
                                        callback_data=menu_data(level=3, bot_id=bot.id, operation="chat",
                                                                chat=chat.id))
         )
@@ -345,6 +366,16 @@ async def send_bot_mailing_menu(bot: Bot, call: ty.Optional[types.CallbackQuery]
         await olgram_bot.send_message(chat_id, text, reply_markup=keyboard.markup(), parse_mode="HTML")
 
 
+async def _download(file_id: str) -> ty.Optional[bytes]:
+    buffer = BytesIO()
+    try:
+        await olgram_bot.download(file_id, buffer, timeout=5)
+    except Exception as err:
+        logging.error("Error downloading file: %s", describe(err))
+        return None
+    return buffer.getvalue()
+
+
 @dp.message(StateFilter("wait_mailing_text"),
             F.content_type.in_({types.ContentType.TEXT,
                                 types.ContentType.LOCATION,
@@ -354,12 +385,16 @@ async def send_bot_mailing_menu(bot: Bot, call: ty.Optional[types.CallbackQuery]
                                 types.ContentType.AUDIO,
                                 types.ContentType.VIDEO}))  # TODO: not command
 async def mailing_text_received(message: types.Message, state: FSMContext):
-    bot_id = (await state.get_data())["bot_id"]
+    bot = await _get_own_bot(message, state)
+    if not bot:
+        return
     content_type = message.content_type
     if content_type == types.ContentType.LIVE_PHOTO:
         content_type = types.ContentType.PHOTO  # в таком сообщении есть и обычная фотография, рассылается она
 
-    mailing_data = {"mailing_content_type": content_type}
+    # Файл мог остаться от предыдущего сообщения
+    mailing_data = {"mailing_content_type": content_type, "mailing_olgram_file_id": None}
+    content = None
 
     if content_type == types.ContentType.TEXT:
         mailing_data["mailing_text"] = message.html_text
@@ -378,29 +413,25 @@ async def mailing_text_received(message: types.Message, state: FSMContext):
         else:
             obj = message.video
         if obj.file_size and obj.file_size > 4194304:
-            await state.update_data(mailing_data)
             return await message.answer(_("Слишком большой файл (4 Мб максимум)"))
 
-        buffer = BytesIO()
-        try:
-            await olgram_bot.download(obj, buffer, timeout=5)
-        except Exception as err:
-            logging.error("Error downloading file: %s", describe(err))
-            await state.update_data(mailing_data)
-            return await message.answer(_("Не удалось загрузить файл (слишком большой размер?)"))
-        mailing_data["mailing_data"] = buffer.getvalue()
+        mailing_data["mailing_olgram_file_id"] = obj.file_id
         mailing_data["mailing_file_name"] = getattr(obj, "file_name", None)
-    preview = await send_stored_message(mailing_data, olgram_bot, message.chat.id)
+        content = await _download(obj.file_id)
+        if content is None:
+            return await message.answer(_("Не удалось загрузить файл (слишком большой размер?)"))
+    # Сам файл в диалоге не хранится: диалоги живут в памяти, и завершать их никто не обязан
+    preview = await send_stored_message({**mailing_data, "mailing_data": content}, olgram_bot, message.chat.id)
     await state.update_data(mailing_data)
 
     keyboard = Keyboard(row_width=1)
     keyboard.insert(
         types.InlineKeyboardButton(text=_("<< Отменить рассылку"),
-                                   callback_data=menu_data(level=1, bot_id=bot_id, operation=empty, chat=empty))
+                                   callback_data=menu_data(level=1, bot_id=bot.id, operation=empty, chat=empty))
     )
     keyboard.insert(
         types.InlineKeyboardButton(text=_("Да, начать рассылку"),
-                                   callback_data=menu_data(level=3, bot_id=bot_id, operation="go_go_mailing",
+                                   callback_data=menu_data(level=3, bot_id=bot.id, operation="go_go_mailing",
                                                            chat=empty))
     )
 
@@ -538,11 +569,11 @@ async def send_bot_templates_menu(bot: Bot, call: ty.Optional[types.CallbackQuer
 
 @dp.message(StateFilter("wait_start_text"), TEXT_BUT_NOT_COMMAND)
 async def start_text_received(message: types.Message, state: FSMContext):
-    data = await state.get_data()
-    bot_id = data.get("bot_id")
-    lang = data.get("lang", "none")
+    bot = await _get_own_bot(message, state)
+    if not bot:
+        return
+    lang = (await state.get_data()).get("lang", "none")
 
-    bot = await Bot.get_or_none(pk=bot_id)
     if lang == "none":
         bot.start_text = message.html_text
         await bot.save(update_fields=["start_text"])
@@ -558,11 +589,11 @@ async def start_text_received(message: types.Message, state: FSMContext):
 
 @dp.message(StateFilter("wait_second_text"), TEXT_BUT_NOT_COMMAND)
 async def second_text_received(message: types.Message, state: FSMContext):
-    data = await state.get_data()
-    bot_id = data.get("bot_id")
-    lang = data.get("lang", "none")
+    bot = await _get_own_bot(message, state)
+    if not bot:
+        return
+    lang = (await state.get_data()).get("lang", "none")
 
-    bot = await Bot.get_or_none(pk=bot_id)
     if lang == "none":
         bot.second_text = message.html_text
         await bot.save(update_fields=["second_text"])
@@ -581,8 +612,9 @@ async def second_text_received(message: types.Message, state: FSMContext):
 
 @dp.message(StateFilter("wait_template"), _matches("^[^/](.+)?"))  # Not command
 async def template_received(message: types.Message, state: FSMContext):
-    bot_id = (await state.get_data()).get("bot_id")
-    bot = await Bot.get_or_none(pk=bot_id)
+    bot = await _get_own_bot(message, state)
+    if not bot:
+        return
 
     if message.text.isdigit():
         # Delete template
@@ -667,6 +699,12 @@ async def callback(call: types.CallbackQuery, callback_data: MenuCallback, state
                     return await call.answer(_("Рассылка была совсем недавно, подождите немного"), show_alert=True)
                 if not await bot.mailing_users:
                     return await call.answer(_("Нет пользователей для рассылки"))
+
+                if mailing_data.get("mailing_olgram_file_id"):
+                    mailing_data["mailing_data"] = await _download(mailing_data["mailing_olgram_file_id"])
+                    if mailing_data["mailing_data"] is None:
+                        return await call.answer(_("Не удалось загрузить файл (слишком большой размер?)"),
+                                                 show_alert=True)
 
                 await call.answer(_("Рассылка запущена"))
                 count = await bot_actions.go_mailing(bot, mailing_data)

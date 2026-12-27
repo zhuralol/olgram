@@ -46,6 +46,12 @@ def forget_dialogs() -> None:
     dp.storage.storage.clear()
 
 
+def dialogs() -> list[dict]:
+    """What the dialogs of the Olgram bot remember"""
+    from olgram.router import dp
+    return [record.data for record in dp.storage.storage.values()]
+
+
 @contextmanager
 def limited_access(admin_ids):
     """Inside the block only `admin_ids` may use the Olgram bot, as with ADMIN_ID set in main.py"""

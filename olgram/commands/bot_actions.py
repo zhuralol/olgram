@@ -77,12 +77,12 @@ async def select_chat(bot: Bot, call: types.CallbackQuery, chat: str):
     """
     if chat == "personal":
         bot.group_chat = None
-        await bot.save()
+        await bot.save(update_fields=["group_chat_id"])
         await call.answer(_("Выбран личный чат"))
         return
     if chat == "leave":
         bot.group_chat = None
-        await bot.save()
+        await bot.save(update_fields=["group_chat_id"])
         chats = await bot.group_chats.all()
         async with AioBot(bot.decrypted_token()) as a_bot:
             for chat in chats:
@@ -99,7 +99,7 @@ async def select_chat(bot: Bot, call: types.CallbackQuery, chat: str):
         await call.answer(_("Нельзя привязать бота к этому чату"))
         return
     bot.group_chat = chat_obj
-    await bot.save()
+    await bot.save(update_fields=["group_chat_id"])
     await call.answer(_("Выбран чат {0}").format(chat_obj.name))
 
 
@@ -164,6 +164,8 @@ async def go_mailing(bot: Bot, context: dict) -> int:
                 # Telegram может изменить тип файла, и тогда отправить его по идентификатору не получится
                 if getattr(message, context["mailing_content_type"]):
                     context["mailing_id"] = stored_file_id(message)
+                    if context["mailing_id"]:
+                        context.pop("mailing_data", None)  # больше не нужен, а рассылка может быть долгой
                 count += 1
             except Exception as err:
                 if isinstance(err, TelegramAPIError) and is_person_gone(err):

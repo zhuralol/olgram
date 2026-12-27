@@ -3,8 +3,8 @@ import pytest
 
 from olgram.models.models import Bot
 from tests.support.screen import is_true, sent_texts
-from tests.support.stack import feed_constructor
-from tests.support.updates import message, private_chat, user
+from tests.support.stack import dialogs, feed_constructor
+from tests.support.updates import group, message, private_chat, user
 
 OWNER_ID = 100
 TOKEN = "123456789:" + "A" * 35
@@ -80,3 +80,15 @@ async def test_limit_of_bots(tg, make_bot, bot_count, reply):
 
     [text] = sent_texts(tg)
     assert text.startswith(reply)
+
+
+@pytest.mark.parametrize("command", ["/addbot", "/mybots"])
+async def test_anonymous_admins_are_sent_to_the_private_chat(tg, make_bot, command):
+    """Telegram gives all of them the same id, so they would share their bots"""
+    anonymous = {"id": 1087968824, "is_bot": True, "first_name": "Group", "username": "GroupAnonymousBot"}
+    await make_bot(owner_id=anonymous["id"], name="not_yours")
+
+    await feed_constructor(message(anonymous, group(), command, sender_chat=group()))
+
+    assert sent_texts(tg) == ["Напишите мне в личные сообщения: анонимные администраторы для меня неразличимы"]
+    assert not any(dialogs())

@@ -3,7 +3,7 @@ import pytest
 
 from olgram.models.models import MailingUser
 from tests.support.screen import menu_buttons, popups, sent_texts
-from tests.support.stack import feed_constructor
+from tests.support.stack import dialogs, feed_constructor
 from tests.support.updates import callback, message, private_chat, user
 
 OWNER_ID = 100
@@ -111,3 +111,48 @@ async def test_location_is_sent_to_everyone(tg, bot):
     assert sorted(call.params["chat_id"] for call in calls) == ["7", "8"]
     assert {(call.params["latitude"], call.params["longitude"]) for call in [preview, *calls]} == {("40.5", "44.25")}
     assert sent_texts(tg)[-1] == "Рассылка завершена, отправлено 2 сообщений"
+
+
+async def test_previous_owner_cannot_go_on_with_a_mailing(tg, bot):
+    await press(bot, "go_mailing", level=2)
+    await bot.delete()
+
+    await write("Big news")
+
+    assert sent_texts(tg) == ["У вас нет прав на этого бота"]
+
+
+async def test_dialog_does_not_keep_the_file(tg, bot):
+    """Anyone can leave the dialog open, and the dialogs live in memory"""
+    tg.files["incoming"] = b"picture"
+    await press(bot, "go_mailing", level=2)
+    await write(document={"file_id": "incoming", "file_unique_id": "i", "file_name": "a.txt"})
+
+    assert b"picture" not in [value for dialog in dialogs() for value in dialog.values()]
+    await press(bot, "go_go_mailing", level=3)
+    assert mailed(tg, "sendDocument")[0].uploads == {"document": b"picture"}
+
+
+async def test_file_that_is_gone_is_not_mailed(tg, bot):
+    tg.files["incoming"] = b"picture"
+    await press(bot, "go_mailing", level=2)
+    await write(document={"file_id": "incoming", "file_unique_id": "i", "file_name": "a.txt"})
+    tg.fail("getFile", "Bad Request: file is temporarily unavailable")
+
+    await press(bot, "go_go_mailing", level=3)
+
+    assert mailed(tg, "sendDocument") == []
+    assert popups(tg)[-1] == "Не удалось загрузить файл (слишком большой размер?)"
+
+
+async def test_text_after_a_file_is_mailed_without_the_file(tg, bot):
+    tg.files["incoming"] = b"picture"
+    await press(bot, "go_mailing", level=2)
+    await write(document={"file_id": "incoming", "file_unique_id": "i", "file_name": "a.txt"})
+    await write("Big news")
+    tg.fail("getFile", "Bad Request: file is temporarily unavailable")
+
+    await press(bot, "go_go_mailing", level=3)
+
+    assert [call.params["text"] for call in mailed(tg, "sendMessage")] == ["Big news", "Big news"]
+    assert mailed(tg, "sendDocument") == []

@@ -4,7 +4,7 @@ Callback data is written out in full: buttons sent by earlier versions stay in c
 """
 import pytest
 
-from olgram.models.models import Bot, BotSecondMessage, BotStartMessage, DefaultAnswer, GroupChat, Promo
+from olgram.models.models import Bot, BotSecondMessage, BotStartMessage, DefaultAnswer, GroupChat, Promo, User
 from tests.support.screen import is_true, menu_buttons, menu_text, popups, sent_texts
 from tests.support.stack import feed_constructor
 from tests.support.updates import callback, message, private_chat, user
@@ -338,3 +338,59 @@ async def test_deleting_a_bot(tg, bot, is_token_revoked):
     assert not await Bot.exists(id=bot.id)
     assert popups(tg) == ["Бот удалён"]
     assert len(tg.of("deleteMessage")) == 1
+
+
+@pytest.mark.parametrize("operation, text", [("2:{}:text", "New"), ("3:{}:next_text", "New"),
+                                             ("3:{}:templates", "New"), ("3:{}:templates", "0")])
+@pytest.mark.parametrize("is_deleted", [False, True])
+async def test_previous_owner_cannot_go_on_editing(tg, bot, operation, text, is_deleted):
+    await DefaultAnswer.create(bot=bot, text="Ready")
+    await press(f"menu:{operation.format(bot.id)}:0")
+    if is_deleted:
+        await bot.delete()
+    else:
+        await Bot.filter(id=bot.id).update(owner=await User.create(telegram_id=5))
+    before = await Bot.all().values(), await DefaultAnswer.all().values()
+
+    await write(text)
+    await write(text)
+
+    assert sent_texts(tg) == ["У вас нет прав на этого бота"]  # once: the dialog is over
+    assert (await Bot.all().values(), await DefaultAnswer.all().values()) == before
+
+
+async def test_menu_does_not_restore_the_previous_owner(tg, bot, monkeypatch):
+    new_owner = await User.create(telegram_id=5)
+    save = Bot.save
+
+    async def change_owner(self, *args, **kwargs):
+        await Bot.filter(id=bot.id).update(owner=new_owner)
+        await save(self, *args, **kwargs)
+
+    monkeypatch.setattr(Bot, "save", change_owner)
+    for chat in ("personal", "leave"):
+        await press(f"menu:3:{bot.id}:chat:{chat}")
+        assert (await Bot.get(id=bot.id)).owner_id == new_owner.id
+        await Bot.filter(id=bot.id).update(owner=await User.get(telegram_id=OWNER_ID))
+
+
+async def test_chats_with_the_same_name_are_told_apart(tg, bot):
+    for chat_id, name in ((-1001, "Ops"), (-1002, "ops "), (-1003, "Sales")):
+        await bot.group_chats.add(await GroupChat.create(chat_id=chat_id, name=name))
+
+    await press(f"menu:2:{bot.id}:chat:0")
+
+    names = [text for row in menu_buttons(tg) for text, data in row]
+    assert sorted(names[:3]) == ["Ops (-1001)", "Sales", "ops  (-1002)"]
+
+
+async def test_too_many_chats_do_not_break_the_menu(tg, make_bot):
+    bot = await make_bot(owner_id=OWNER_ID, group_id=-1)
+    for number in range(2, 60):
+        await bot.group_chats.add(await GroupChat.create(chat_id=-number, name=f"Chat {number}"))
+
+    await press(f"menu:2:{bot.id}:chat:0")
+
+    names = [text for row in menu_buttons(tg) for text, data in row]
+    assert len(names) == 50 + 3
+    assert names[:2] == ["Ops", "Chat 59"]  # the chosen one, then the newest

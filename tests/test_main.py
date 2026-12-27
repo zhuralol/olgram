@@ -82,18 +82,28 @@ async def test_starts_and_stops(tg, database, mode, has_polling, has_server, sto
     assert all("allowed_updates" not in call.params for call in tg.of("getUpdates"))
 
 
-async def test_undecodable_updates_are_logged_without_content(tg, database):
+async def test_undecodable_update_is_skipped(tg, database):
+    """Telegram may add something that aiogram does not know yet. It must not stop Olgram for everyone"""
     text = "my secret 123456789:" + "A" * 35
-    tg.respond("getUpdates", [message(user(2), private_chat(2), text, forward_origin={"type": "new", "date": 1})])
+    known = message(user(3), private_chat(3), "/mybots")
+    unknown = message(user(2), private_chat(2), text, forward_origin={"type": "new", "date": 1})
+    release = tg.hold("getUpdates")
     async with _running(tg, unused_port(), "--noserver") as process:
-        await tg.wait_for("getUpdates", count=2, timeout=20)  # the same updates come again
+        await tg.wait_for("getUpdates", timeout=20)
+        tg.respond("getUpdates", [known, unknown])
+        tg.hold("getUpdates")  # the next request waits: the fake would repeat the same updates forever
+        release.set()
+        await tg.wait_for("sendMessage", timeout=10)
+        [_, following] = await tg.wait_for("getUpdates", count=2, timeout=10)
 
         process.send_signal(signal.SIGTERM)
         _, errors = await asyncio.wait_for(process.communicate(), timeout=10)
 
     assert process.returncode == 0
+    assert following.params["offset"] == str(unknown["update_id"] + 1)
+    assert [call.params["chat_id"] for call in tg.of("sendMessage")] == ["3"]
     log = errors.decode()
-    assert "Failed to fetch updates - ClientDecodeError" in log
+    assert f"Skipped update {unknown['update_id']}" in log
     assert "forward_origin" in log  # where the validation failed
     assert "secret" not in log and "AAAA" not in log
     assert "Traceback" not in log
