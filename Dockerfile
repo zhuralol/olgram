@@ -1,26 +1,29 @@
-FROM python:3.12-slim-bookworm
+FROM python:3.12-slim-bookworm AS build
 
-ENV PYTHONUNBUFFERED=1 \
-    POETRY_VERSION=2.5.3 \
-    POETRY_VIRTUALENVS_CREATE="false"
-
-RUN apt-get update && \
-    apt-get install -y gettext build-essential && \
-    apt-get clean && rm -rf /var/cache/apt/* && rm -rf /var/lib/apt/lists/* && rm -rf /tmp/*
-
-
-RUN pip install "poetry==$POETRY_VERSION"
+RUN apt-get update && apt-get install -y --no-install-recommends gettext build-essential
+RUN pip install --no-cache-dir "poetry==2.5.3"
 
 WORKDIR /app
+ENV POETRY_VIRTUALENVS_IN_PROJECT=true
 
-COPY pyproject.toml poetry.lock docker-entrypoint.sh ./
+COPY pyproject.toml poetry.lock ./
 RUN poetry install --no-interaction --no-ansi --only main --no-root
 
 COPY . /app
+RUN for language in zh uk en; do \
+      msgfmt --use-fuzzy locales/$language/LC_MESSAGES/olgram.po -o locales/$language/LC_MESSAGES/olgram.mo || exit 1; \
+    done
 
-RUN msgfmt locales/zh/LC_MESSAGES/olgram.po -o locales/zh/LC_MESSAGES/olgram.mo --use-fuzzy
-RUN msgfmt locales/uk/LC_MESSAGES/olgram.po -o locales/uk/LC_MESSAGES/olgram.mo --use-fuzzy
-RUN msgfmt locales/en/LC_MESSAGES/olgram.po -o locales/en/LC_MESSAGES/olgram.mo --use-fuzzy
+
+FROM python:3.12-slim-bookworm
+
+ENV PYTHONUNBUFFERED=1 PATH="/app/.venv/bin:$PATH"
+
+WORKDIR /app
+COPY --from=build /app /app
+
+RUN useradd --system --no-create-home olgram
+USER olgram
 
 EXPOSE 80
 

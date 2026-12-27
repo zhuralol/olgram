@@ -1,0 +1,6 @@
+# Caddy gets the HTTPS certificate of this domain by itself and renews it
+{$WEBHOOK_HOST} {
+	reverse_proxy olgram1:80 olgram2:80 {
+		lb_try_duration 10s
+	}
+}

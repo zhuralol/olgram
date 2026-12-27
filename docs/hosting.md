@@ -1,0 +1,105 @@
+# Hosting your own Olgram
+
+## What you need
+
+- A Linux server with Docker and the Compose plugin (`docker compose version`
+  prints 2.24 or newer), about 2 GB of memory and 10 GB of disk.
+- A domain name whose A record points to the server. If the domain also has an
+  AAAA record, it must point to the same server.
+- Ports 80 and 443 open to the internet and not used by another program.
+- A new bot from [@BotFather](https://t.me/BotFather). It becomes your Olgram, the
+  bot in which people add their feedback bots.
+
+## Install
+
+In the directory with the code:
+
+```bash
+cp example.env .env
+chmod 600 .env
+nano .env
+docker compose up -d --build
+```
+
+`example.env` explains every setting. Set `ADMIN_ID` unless strangers may add
+their bots too. You do not know your id yet? Start without it, send `/chatid` to
+your Olgram bot, put the number into `.env` and run `docker compose up -d`.
+
+Keep a copy of `.env` in another place. Without `TOKEN_ENCRYPTION_KEY` the tokens
+of the bots cannot be read.
+
+## Check
+
+```bash
+docker compose ps
+docker compose logs olgrambot
+```
+
+Every container is `Up`, except `migrate`, which has done its work and is not
+listed. The log has `Run olgram polling`. Then, from any computer:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://YOUR_DOMAIN/health
+```
+
+The answer must be `404`. An error about the certificate means that Caddy could
+not get one: check the domain and port 80, then see `docker compose logs caddy`.
+
+Then go through this list in Telegram, with a second account as the person who
+writes to the bot:
+
+- [ ] `/start` and `/addbot` with the token of a new test bot
+- [ ] Text, a photo and an album, both directions
+- [ ] The same with a group as the operator chat
+- [ ] `/ban`, `/unban`, and `/tag` with tags switched on
+- [ ] An edited reply changes for the person
+- [ ] A mailing with text and with a photo
+- [ ] An answer template: type `@your_test_bot` in the operator chat (first switch
+      on the inline mode of that bot in @BotFather)
+- [ ] After `docker compose restart` everything still works, and the log of
+      `olgrambot` has `Webhooks: 1 updated, 0 not used, 0 failed`
+
+## Update
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+Telegram keeps the messages that arrive meanwhile. Do not update during a mailing:
+it would stop halfway and not go on. Make a backup first.
+
+## Back up
+
+```bash
+mkdir -p backup && chmod 700 backup
+docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > backup/olgram.dump
+```
+
+Copy the file and `.env` to another machine. Redis only knows who wrote which
+message in the operator chats: without it operators cannot reply to old messages,
+everything else works.
+
+To restore into an empty installation, with the same `.env`:
+
+```bash
+docker compose up -d postgres
+sleep 10
+docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < backup/olgram.dump
+docker compose up -d --build
+```
+
+**Never start a copy of the database on a second machine** while the first one
+works: at the start Olgram moves the webhooks of all bots to its own domain. If it
+happened, run `docker compose restart olgrambot` on the right server.
+
+## If something is wrong
+
+| What you see | What to do |
+|---|---|
+| `migrate` failed | `docker compose logs migrate` |
+| `dependency olgram1 failed to start` | `docker compose logs olgram1`. Usually `BOT_TOKEN` is wrong or the server cannot reach `api.telegram.org`. Correct it and run `docker compose up -d` again |
+| `Refused an update for bot N: no valid secret` again and again | `docker compose restart olgrambot` |
+| `Webhooks: ... N failed` | The log names the bots and the reasons. Restart `olgrambot` to try again |
+| `Skipped update` or `Dropped an invalid update` | Telegram has added something new: update aiogram |
+| `ujson module not found`, `msgpack not installed` | Harmless |

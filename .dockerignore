@@ -13,6 +13,6 @@ tests/
 **/*.pyc
 .env
 *.env
-cert/
+caddy/
 logs/
 backup/

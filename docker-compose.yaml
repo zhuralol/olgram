@@ -1,67 +1,109 @@
-version: '3'
+# Настройки берутся из файла .env, его образец - example.env. Инструкция: docs/hosting.md
+x-olgram: &olgram
+  build: .
+  image: olgram
+  pull_policy: never
+  restart: unless-stopped
+  stop_grace_period: 120s
+  env_file: .env
+  environment: &olgram-environment
+    POSTGRES_HOST: postgres
+    REDIS_PATH: redis://redis
+    WEBHOOK_PORT: 443
+  networks: [internal, internet]
+  logging: &logging
+    driver: json-file
+    options: {max-size: 10m, max-file: "5"}
+  depends_on: &olgram-depends-on
+    migrate:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+
+x-relay: &relay
+  <<: *olgram
+  command: --onlyserver
+  healthcheck:
+    test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 80), 2)"]
+    interval: 10s
+    start_period: 30s
+
 services:
   postgres:
-    image: postgres:13.4
-    restart: unless-stopped
-    env_file:
-      - release.env
-    environment:  # secrets that Postgres does not need
-      - BOT_TOKEN=
-      - TOKEN_ENCRYPTION_KEY=
-    volumes:
-      - database:/var/lib/postgresql/data
-
-  redis:
-    image: 'bitnamilegacy/redis:7.4.1'
+    image: postgres:16
     restart: unless-stopped
     environment:
-      - ALLOW_EMPTY_PASSWORD=yes
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
     volumes:
-      - redis-db:/bitnami/redis/data
+      - database:/var/lib/postgresql/data
+    networks: [internal]
+    logging: *logging
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h localhost -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      retries: 12
+
+  redis:
+    image: redis:7.4
+    # Здесь хранится, кому отвечает оператор, поэтому данные должны переживать перезапуск
+    command: redis-server --appendonly yes
+    restart: unless-stopped
+    volumes:
+      - redis:/data
+    networks: [internal]
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 12
+
+  migrate:
+    <<: *olgram
+    command: migrate
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   olgram1:
-    build: .
-    command: --onlyserver
-    restart: unless-stopped
-    stop_grace_period: 120s
-    env_file:
-      - release.env
-    depends_on:
-      - postgres
-      - redis
+    <<: *relay
 
   olgram2:
-    build: .
-    command: --onlyserver
-    restart: unless-stopped
-    stop_grace_period: 120s
-    env_file:
-      - release.env
-    depends_on:
-      - postgres
-      - redis
+    <<: *relay
 
   olgrambot:
-    build: .
+    <<: *olgram
     command: --noserver
-    restart: unless-stopped
-    stop_grace_period: 120s
-    env_file:
-      - release.env
-    depends_on:
-      - postgres
-      - redis
 
-  nginx:
-    build: nginx
+  caddy:
+    image: caddy:2
     restart: unless-stopped
+    environment:
+      WEBHOOK_HOST: ${WEBHOOK_HOST:?}
     ports:
       - "80:80"
       - "443:443"
     volumes:
-      - ./cert:/cert
-      - ./logs:/logs
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    networks: [internal, internet]
+    logging: *logging
+    depends_on:
+      olgram1:
+        condition: service_healthy
+      olgram2:
+        condition: service_healthy
+
+networks:
+  internal:
+    internal: true
+  internet:
 
 volumes:
   database:
-  redis-db:
+  redis:
+  caddy:
