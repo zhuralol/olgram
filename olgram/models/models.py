@@ -50,6 +50,7 @@ class Bot(Model):
     enable_thread_interrupt = fields.BooleanField(default=True)
     enable_mailing = fields.BooleanField(default=False)
     enable_tags = fields.BooleanField(default=False)
+    enable_topics = fields.BooleanField(default=False)
     last_mailing_at = fields.DatetimeField(null=True, default=None)
 
     def decrypted_token(self):
@@ -131,6 +132,21 @@ class GroupChat(Model):
 
     class Meta:
         table = 'group_chat'
+
+
+class PersonTopic(Model):
+    """The forum topic of a person who writes to the bot. The person's name is not stored"""
+    id = fields.BigIntField(pk=True)
+    bot = fields.ForeignKeyField("models.Bot", related_name="person_topics", on_delete=fields.relational.CASCADE)
+    group_chat = fields.ForeignKeyField("models.GroupChat", related_name="person_topics",
+                                        on_delete=fields.relational.CASCADE)
+    telegram_id = fields.BigIntField()
+    thread_id = fields.BigIntField()
+    is_closed = fields.BooleanField(default=False)
+
+    class Meta:
+        table = "person_topic"
+        unique_together = (("bot", "group_chat", "telegram_id"), ("bot", "group_chat", "thread_id"))
 
 
 class BannedUser(Model):
