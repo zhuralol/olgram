@@ -87,7 +87,7 @@ async def select_chat(bot: Bot, call: types.CallbackQuery, chat: str):
         async with AioBot(bot.decrypted_token()) as a_bot:
             for chat in chats:
                 try:
-                    await chat.delete()
+                    await bot.group_chats.remove(chat)  # сам чат не удаляем: он общий для всех ботов
                     await a_bot.leave_chat(chat.chat_id)
                 except TelegramAPIError:
                     pass

@@ -309,6 +309,19 @@ async def test_leaving_all_chats(tg, make_bot):
     assert popups(tg) == ["Бот вышел из чатов"]
 
 
+async def test_leaving_all_chats_does_not_touch_other_bots(tg, make_bot):
+    bot = await make_bot(owner_id=OWNER_ID, group_id=-1001)
+    other = await make_bot(owner_id=5, group_id=-1001, token="1001:AAA")
+
+    await press(f"menu:3:{bot.id}:chat:leave")
+
+    assert await bot.group_chats.all() == []
+    other = await Bot.get(id=other.id)
+    assert await other.super_chat_id() == -1001
+    assert [chat.chat_id for chat in await other.group_chats.all()] == [-1001]
+    assert {call.token for call in tg.of("leaveChat")} == {"1000:AAA"}
+
+
 @pytest.mark.parametrize("is_token_revoked", [False, True])
 async def test_deleting_a_bot(tg, bot, is_token_revoked):
     await press(f"menu:2:{bot.id}:delete:0")
