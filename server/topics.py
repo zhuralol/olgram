@@ -44,7 +44,7 @@ async def deliver(message: types.Message, db_bot: Bot, group: GroupChat, tag: ty
     """Put the message in the topic of its author. `info` is shown once, at the top of a new topic"""
     topic = await _get_topic(message, db_bot, group, info)
     if topic.is_closed:
-        await _reopen(message.bot, topic, group)
+        await _reopen(message.bot, topic, group.chat_id)
     try:
         await _place(message, db_bot, group, topic, tag)
         return
@@ -52,7 +52,7 @@ async def deliver(message: types.Message, db_bot: Bot, group: GroupChat, tag: ty
         if is_thread_missing(err):
             topic = await _get_topic(message, db_bot, group, info, missing_thread=topic.thread_id)
         elif is_thread_closed(err):
-            await _reopen(message.bot, topic, group)
+            await _reopen(message.bot, topic, group.chat_id)
         else:
             _give_up_on_topics(err)
 
@@ -60,6 +60,24 @@ async def deliver(message: types.Message, db_bot: Bot, group: GroupChat, tag: ty
         await _place(message, db_bot, group, topic, tag)
     except TelegramBadRequest as err:
         _give_up_on_topics(err)
+
+
+async def close(tg_bot: AioBot, topic: PersonTopic, chat_id: int) -> bool:
+    """Close the topic until the next message of the person. False if Telegram refused"""
+    topic.is_closed = True  # before the request: a message that comes meanwhile resets it
+    await topic.save(update_fields=["is_closed"])
+    try:
+        await tg_bot.close_forum_topic(chat_id, topic.thread_id)
+    except TelegramAPIError as err:
+        if not is_not_modified(err):
+            _logger.error("Failed to close a topic of bot %s: %s", topic.bot_id, describe(err))
+            topic.is_closed = False
+            await topic.save(update_fields=["is_closed"])
+            return False
+    await topic.refresh_from_db(fields=["is_closed"])
+    if not topic.is_closed:  # that message must not stay unnoticed in a closed topic
+        await _reopen(tg_bot, topic, chat_id)
+    return True
 
 
 async def notify_unavailable(tg_bot: AioBot, db_bot: Bot, group: GroupChat) -> None:
@@ -123,9 +141,9 @@ async def _get_topic(message: types.Message, db_bot: Bot, group: GroupChat, info
             pass
 
 
-async def _reopen(tg_bot: AioBot, topic: PersonTopic, group: GroupChat) -> None:
+async def _reopen(tg_bot: AioBot, topic: PersonTopic, chat_id: int) -> None:
     try:
-        await tg_bot.reopen_forum_topic(group.chat_id, topic.thread_id)
+        await tg_bot.reopen_forum_topic(chat_id, topic.thread_id)
     except TelegramBadRequest as err:
         if not is_not_modified(err):
             return  # an administrator can write to a closed topic, and other problems show up on delivery

@@ -52,7 +52,7 @@ def is_message_error(err: TelegramAPIError) -> bool:
     return _is_bad_request(err, *_MESSAGE_ERRORS)
 
 
-# TODO: check on the real Telegram with docs/superpowers/notes/check_topics.py
+# Checked on the real Telegram on 2026-12-28 with docs/superpowers/notes/check_topics.py
 def is_thread_missing(err: TelegramAPIError) -> bool:
     """The topic was deleted"""
     return _is_bad_request(err, "message thread not found", "topic_deleted", "topic_id_invalid")

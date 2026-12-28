@@ -642,3 +642,11 @@ msgstr "标签已移除"
 #: server/operators.py
 msgid "<i>Невозможно переслать сообщение</i>"
 msgstr "<i>无法转发消息</i>"
+
+#: server/topic_replies.py
+msgid "Команда /close работает только в теме пользователя"
+msgstr "/close 命令仅在用户的话题中有效"
+
+#: server/topic_replies.py
+msgid "Не удалось закрыть тему. Проверьте, что у бота есть право управлять темами"
+msgstr "无法关闭话题。请检查机器人是否拥有管理话题的权限"

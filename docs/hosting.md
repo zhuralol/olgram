@@ -60,7 +60,8 @@ writes to the bot:
       topics, then turn on Options → Topics. A person's message creates a topic; an
       answer typed there arrives; `! note` does not arrive; an album with `!` in one
       caption does not arrive; adding `!` to a sent message deletes it for the
-      person; after you delete the topic, the next message creates a new one
+      person; after you delete the topic, the next message creates a new one; `/close` closes the topic, and
+      the next message of the person opens it again with its history
 - [ ] After `docker compose restart` everything still works, and the log of
       `olgrambot` has `Webhooks: 1 updated, 0 not used, 0 failed`
 

@@ -14,6 +14,7 @@ from aiogram.exceptions import TelegramAPIError
 
 from olgram.models.models import Bot, GroupChat, PersonTopic
 from olgram.settings import ServerSettings
+from server import topics
 from server.albums import Album
 from server.errors import describe, is_not_modified
 from server.operators import (answer, count_outgoing, find_person_by_reply, get_translator, remember_copy, run_command,
@@ -53,7 +54,7 @@ def parse_command(text: ty.Optional[str], bot_username: str) -> ty.Optional[ty.T
     name, username, argument = match.groups(default="")
     if username and username.lower() != bot_username.lower():
         return "other", ""
-    return (name, argument) if name in ("ban", "unban", "tag") else None
+    return (name, argument) if name in ("ban", "unban", "tag", "close") else None
 
 
 async def register(message: types.Message, db_bot: Bot) -> None:
@@ -156,10 +157,21 @@ async def _handle_single(message: types.Message, db_bot: Bot, person_id: int) ->
         thread_id = message.message_thread_id if is_in_topic(message) else None
         if name == "tag" and not db_bot.enable_tags:
             await answer(message, _("Теги выключены в настройках бота"), thread_id=thread_id)
+        elif name == "close":
+            await _close_topic(message, db_bot)
         elif name != "other":
             await run_command(name, argument, message, person_id, db_bot, thread_id)
         return
     await _send(message, db_bot, person_id)
+
+
+async def _close_topic(message: types.Message, db_bot: Bot) -> None:
+    _ = get_translator(message)
+    topic = await _find_topic(message, db_bot) if is_in_topic(message) else None
+    if not topic:
+        await answer(message, _("Команда /close работает только в теме пользователя"))
+    elif not await topics.close(message.bot, topic, message.chat.id):  # Telegram itself shows success
+        await message.reply(_("Не удалось закрыть тему. Проверьте, что у бота есть право управлять темами"))
 
 
 async def _send(message: types.Message, db_bot: Bot, person_id: int) -> ty.Optional[int]:

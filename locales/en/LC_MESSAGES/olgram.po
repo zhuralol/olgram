@@ -888,3 +888,11 @@ msgstr "Tag removed"
 #: server/operators.py
 msgid "<i>Невозможно переслать сообщение</i>"
 msgstr "<i>Cannot forward the message</i>"
+
+#: server/topic_replies.py
+msgid "Команда /close работает только в теме пользователя"
+msgstr "The /close command works only in a person's topic"
+
+#: server/topic_replies.py
+msgid "Не удалось закрыть тему. Проверьте, что у бота есть право управлять темами"
+msgstr "Could not close the topic. Check that the bot has the right to manage topics"

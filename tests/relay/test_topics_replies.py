@@ -112,7 +112,8 @@ async def test_reply_in_general_without_a_known_author(tg, relay, bot):
 @pytest.mark.parametrize("text, expected", [
     ("/ban", ("ban", "")), ("/ban@Test_Bot", ("ban", "")), ("/ban@other", ("other", "")),
     ("/help@other x", ("other", "")),
-    ("/tag  big client", ("tag", "big client")), ("/unban", ("unban", "")), ("/bandana", None), ("ban", None),
+    ("/tag  big client", ("tag", "big client")), ("/unban", ("unban", "")), ("/close", ("close", "")),
+    ("/bandana", None), ("ban", None),
     ("/help", None), (None, None)])
 def test_parse_command(text, expected):
     assert parse_command(text, "test_bot") == expected
@@ -158,6 +159,55 @@ async def test_closing_and_reopening_is_remembered(relay, bot):
     assert (await PersonTopic.get()).is_closed
     await relay(bot, in_topic(forum_topic_reopened={}))
     assert not (await PersonTopic.get()).is_closed
+
+
+async def test_close_command_and_the_next_message(tg, relay, bot):
+    await relay(bot, in_topic("/close"))
+    [closed] = await tg.wait_for("closeForumTopic")
+    await tg.settle()
+    assert closed.params == {"chat_id": str(GROUP_ID), "message_thread_id": str(THREAD)}
+    assert (await PersonTopic.get()).is_closed
+
+    await relay(bot, from_person("one more question"))
+    [copy] = await tg.wait_for("copyMessage")
+    assert [call.method for call in tg.calls] == ["closeforumtopic", "reopenforumtopic", "copymessage"]
+    assert copy.params["message_thread_id"] == str(THREAD)
+    assert not (await PersonTopic.get()).is_closed
+
+
+async def test_message_that_comes_while_the_topic_is_being_closed(tg, relay, bot):
+    release = tg.hold("closeForumTopic")
+    await relay(bot, in_topic("/close"))
+    await tg.wait_for("closeForumTopic")
+    await relay(bot, from_person("wait"))
+    await tg.wait_for("copyMessage")
+    await tg.settle()
+    release.set()
+    await tg.wait_for("reopenForumTopic", count=2)
+    await tg.settle()
+    assert not (await PersonTopic.get()).is_closed
+
+
+@pytest.mark.parametrize("error, is_closed", [
+    ("Bad Request: TOPIC_NOT_MODIFIED", True), ("Bad Request: not enough rights to close the topic", False)])
+async def test_close_fails(tg, relay, bot, error, is_closed):
+    tg.fail("closeForumTopic", error)
+    await relay(bot, in_topic("/close"))
+    await tg.wait_for("closeForumTopic")
+    await tg.settle()
+    assert [call.params["text"].split(".")[0] for call in tg.of("sendMessage")] == (
+        [] if is_closed else ["Не удалось закрыть тему"])
+    assert (await PersonTopic.get()).is_closed is is_closed
+    assert tg.of("copyMessage") == []
+
+
+async def test_close_outside_of_a_persons_topic(tg, relay, bot, redis_client):
+    await relay(bot, in_topic("/close", thread=99))
+    await nothing_happens(tg)
+    redis_client.set(f"{bot.id}_{GROUP_ID}_900", "8")
+    await relay(bot, in_general("/close", target=bot_message(900)))
+    [answer] = await tg.wait_for("sendMessage")
+    assert answer.params["text"] == "Команда /close работает только в теме пользователя"
 
 
 # ---- Topics were turned off
