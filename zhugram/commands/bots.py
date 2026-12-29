@@ -10,14 +10,14 @@ from tortoise.exceptions import IntegrityError
 import re
 from textwrap import dedent
 
-from olgram.models.models import Bot, User
-from olgram.settings import OlgramSettings, BotSettings
-from olgram.commands.menu import TEXT_BUT_NOT_COMMAND, send_bots_menu
+from zhugram.models.models import Bot, User
+from zhugram.settings import ZhugramSettings, BotSettings
+from zhugram.commands.menu import TEXT_BUT_NOT_COMMAND, send_bots_menu
 from server.errors import describe, is_unreachable
 from server.server import register_token, unregister_token
 from locales.locale import _
 
-from olgram.router import dp
+from zhugram.router import dp
 
 import logging
 
@@ -52,12 +52,12 @@ async def add_bot(message: types.Message, state: FSMContext):
     Команда /addbot (добавить бота)
     """
     user = await User.get_or_none(telegram_id=message.from_user.id)
-    max_bot_count = OlgramSettings.max_bots_per_user()
+    max_bot_count = ZhugramSettings.max_bots_per_user()
     if user and await user.is_promo():
-        max_bot_count = OlgramSettings.max_bots_per_user_promo()
+        max_bot_count = ZhugramSettings.max_bots_per_user_promo()
     bot_count = await Bot.filter(owner__telegram_id=message.from_user.id).count()
     if bot_count >= max_bot_count:
-        await message.answer(_("У вас уже слишком много ботов. Удалите какой-нибудь свой бот из Olgram"
+        await message.answer(_("У вас уже слишком много ботов. Удалите какой-нибудь свой бот из Zhugram"
                                "(/mybots -> (Выбрать бота) -> Удалить бот)"))
         return
 
@@ -104,7 +104,7 @@ async def bot_added(message: types.Message, state: FSMContext):
 
     async def on_connection_error():
         await message.answer(_("Не удалось подключить бота к серверу. Попробуйте прислать токен ещё раз через минуту. "
-                               "Если не поможет, напишите администратору Olgram: возможно, Telegram не принимает "
+                               "Если не поможет, напишите администратору Zhugram: возможно, Telegram не принимает "
                                "адрес сервера"))
 
     if not token:

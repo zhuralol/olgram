@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from olgram.models.models import Bot, DefaultAnswer, GroupChat, User
+from zhugram.models.models import Bot, DefaultAnswer, GroupChat, User
 from tests.support.updates import bot_user, group, inline_query, message, user
 from tests.support.wait import eventually
 

@@ -15,6 +15,7 @@ class Cryptor:
 
     def __init__(self, password: str):
         self._password = password.encode("utf-8")
+        # The salt keeps the old name of the project: with another one the saved tokens cannot be read
         self._key = hashlib.scrypt(self._password, salt=b"olgram bot tokens", n=2 ** 14, r=8, p=1, dklen=64)
 
     def encrypt(self, data: str) -> str:
@@ -31,7 +32,7 @@ class Cryptor:
         return AES.new(self._key, AES.MODE_SIV).decrypt_and_verify(ciphertext, tag).decode("utf-8")
 
     def _decrypt_old(self, data: str) -> str:
-        """Tokens from a database of Olgram 0.8 and older"""
+        """Tokens from a database of Zhugram 0.8 and older"""
         cipher = AES.new(self._password.rjust(32)[:32], AES.MODE_ECB)
         return cipher.decrypt(base64.b64decode(data.encode("utf-8"))).decode("utf-8").lstrip()
 

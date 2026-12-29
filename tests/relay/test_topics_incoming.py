@@ -5,7 +5,7 @@ import pytest
 from aiogram.types import Chat
 from tortoise.exceptions import IntegrityError
 
-from olgram.models.models import BannedUser, Bot, GroupChat, PersonTopic
+from zhugram.models.models import BannedUser, Bot, GroupChat, PersonTopic
 from server.topics import topic_name
 from tests.relay.topics_support import GROUP_ID, PERSON_ID, THREAD, from_person, make_topic, photo
 from tests.support.updates import edited

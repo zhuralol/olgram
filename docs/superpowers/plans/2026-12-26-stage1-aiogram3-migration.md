@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Run Olgram on aiogram 3 and Python 3.12 with no change that users or operators can see.
+**Goal:** Run Zhugram on aiogram 3 and Python 3.12 with no change that users or operators can see.
 
-**Architecture:** Tests talk to Olgram only through Telegram updates and a fake Bot API server, so the same tests run on the old and new versions. They are written and passed on the old code first, then the libraries are swapped underneath them. The webhook server moves to one shared dispatcher and one shared HTTP session.
+**Architecture:** Tests talk to Zhugram only through Telegram updates and a fake Bot API server, so the same tests run on the old and new versions. They are written and passed on the old code first, then the libraries are swapped underneath them. The webhook server moves to one shared dispatcher and one shared HTTP session.
 
 **Tech Stack:** Python 3.12, aiogram 3.34, redis-py, pycryptodome, tortoise-orm 0.18.1, aerich 0.5.7, pytest, pytest-asyncio.
 
@@ -36,13 +36,13 @@
 | `tests/support/updates.py` | Builds update payloads |
 | `tests/support/stack.py` | The only test file that knows the aiogram version |
 | `tests/conftest.py` | Environment, database, Redis, fixtures |
-| `tests/relay/`, `tests/constructor/` | Feedback bots; the Olgram bot |
+| `tests/relay/`, `tests/constructor/` | Feedback bots; the Zhugram bot |
 | `server/webhook.py` (new) | HTTP request to dispatcher; shared session |
 | `server/errors.py` (new) | Sorts aiogram 3 errors into the old groups |
 | `server/language.py` (new) | Language code conversion |
 | `server/custom.py` | Relay handlers only |
-| `olgram/utils/keyboard.py` (new) | Keyboard with the old layout rules |
-| `olgram/utils/callback.py` (new) | Menu callback data |
+| `zhugram/utils/keyboard.py` (new) | Keyboard with the old layout rules |
+| `zhugram/utils/callback.py` (new) | Menu callback data |
 
 ---
 
@@ -109,14 +109,14 @@ Expected: both containers running. If Docker is unavailable, a local Postgres an
 ```bash
 uv venv --python 3.8 .venv-legacy
 uv pip install --python .venv-legacy/bin/python -r requirements-legacy.txt
-for l in en uk zh; do msgfmt locales/$l/LC_MESSAGES/olgram.po -o locales/$l/LC_MESSAGES/olgram.mo --use-fuzzy; done
+for l in en uk zh; do msgfmt locales/$l/LC_MESSAGES/zhugram.po -o locales/$l/LC_MESSAGES/zhugram.mo --use-fuzzy; done
 ```
 
 Expected: installs in a few minutes. Add `.venv-legacy` to `.gitignore`.
 
 - [ ] **Step 3: Build the harness**
 
-- `conftest.py` sets environment variables before importing project code: `BOT_TOKEN=999:OLGRAM`, `TOKEN_ENCRYPTION_KEY=k`, `O_LANG=ru`, `WEBHOOK_HOST=example.org`, `WEBHOOK_PORT=443`, and the test database and Redis addresses.
+- `conftest.py` sets environment variables before importing project code: `BOT_TOKEN=999:ZHUGRAM`, `TOKEN_ENCRYPTION_KEY=k`, `O_LANG=ru`, `WEBHOOK_HOST=example.org`, `WEBHOOK_PORT=443`, and the test database and Redis addresses.
 - Once per session, recreate the database and run `aerich upgrade` as a subprocess, so the real migrations are tested. Truncate tables between tests.
 - `redirect_telegram` on aiogram 2: `object.__setattr__(aiogram.bot.api.TELEGRAM_PRODUCTION, "base", f"{base_url}/bot{{token}}/{{method}}")`, and the same for `file`. Checked: this works.
 - Handlers may answer in the webhook response instead of calling the API. `relay` parses that body (JSON or multipart) and appends it to `tg.calls`, so tests see no difference.
@@ -179,7 +179,7 @@ Expected: PASS. If a test disagrees with the code, the code is right: correct th
 
 ---
 
-### Task 2: Olgram bot tests on the current code
+### Task 2: Zhugram bot tests on the current code
 
 **Files:**
 - Test: `tests/constructor/test_commands.py`, `tests/constructor/test_add_bot.py`, `tests/constructor/test_menu.py`, `tests/constructor/test_mailing.py`, `tests/constructor/test_admin.py`
@@ -220,7 +220,7 @@ Expected: PASS. If a test disagrees with the code, the code is right: correct th
 Run: `.venv-legacy/bin/python -m pytest tests -q`
 Expected: PASS.
 
-- [ ] **Step 3: Commit** — `test: describe current Olgram bot behaviour`
+- [ ] **Step 3: Commit** — `test: describe current Zhugram bot behaviour`
 
 ---
 
@@ -229,7 +229,7 @@ Expected: PASS.
 Done while still on aiogram 2, so a failure can only come from these two.
 
 **Files:**
-- Modify: `server/custom.py`, `olgram/migrations/custom.py:33-51`, `requirements-legacy.txt`, `pyproject.toml`
+- Modify: `server/custom.py`, `zhugram/migrations/custom.py:33-51`, `requirements-legacy.txt`, `pyproject.toml`
 - Test: `tests/test_custom_migrations.py`
 
 **Interfaces — Produces:** in `server/custom.py`, `_redis: redis.asyncio.Redis` created with `decode_responses=True`; `async init_redis() -> None`; `async close_redis() -> None`.
@@ -244,7 +244,7 @@ Done while still on aiogram 2, so a failure can only come from these two.
 
 ### Task 4: Move the relay server to aiogram 3
 
-The Olgram bot stays broken until Task 5. Do not release between them.
+The Zhugram bot stays broken until Task 5. Do not release between them.
 
 **Files:**
 - Create: `server/webhook.py`, `server/errors.py`, `server/language.py`
@@ -257,7 +257,7 @@ The Olgram bot stays broken until Task 5. Do not release between them.
 ```python
 # server/webhook.py
 def create_app() -> aiohttp.web.Application      # route POST /{code}; owns the session; closes it on cleanup
-# Handlers receive the database bot as the keyword argument `db_bot: olgram.models.models.Bot`
+# Handlers receive the database bot as the keyword argument `db_bot: zhugram.models.models.Bot`
 
 # server/custom.py
 def build_dispatcher() -> aiogram.Dispatcher
@@ -313,17 +313,17 @@ def test_language_tag(code, tag):
 
 ---
 
-### Task 5: Move the Olgram bot to aiogram 3
+### Task 5: Move the Zhugram bot to aiogram 3
 
 **Files:**
-- Create: `olgram/utils/keyboard.py`, `olgram/utils/callback.py`
-- Modify: `olgram/router.py`, `olgram/utils/{mix,permissions}.py`, `olgram/commands/*.py`, `main.py`, `migrate.py`, `tests/support/stack.py`
+- Create: `zhugram/utils/keyboard.py`, `zhugram/utils/callback.py`
+- Modify: `zhugram/router.py`, `zhugram/utils/{mix,permissions}.py`, `zhugram/commands/*.py`, `main.py`, `migrate.py`, `tests/support/stack.py`
 - Test: `tests/test_keyboard.py`
 
 **Interfaces — Produces:**
 
 ```python
-# olgram/utils/keyboard.py
+# zhugram/utils/keyboard.py
 class Keyboard:
     def __init__(self, row_width: int = 3): ...
     def insert(self, button: InlineKeyboardButton) -> "Keyboard"   # fill the last row, else start a new one
@@ -331,7 +331,7 @@ class Keyboard:
     def row(self, *buttons) -> "Keyboard"                          # one row, any length
     def markup(self) -> InlineKeyboardMarkup
 
-# olgram/utils/callback.py
+# zhugram/utils/callback.py
 class MenuCallback(CallbackData, prefix="menu"):
     level: str
     bot_id: str
@@ -339,7 +339,7 @@ class MenuCallback(CallbackData, prefix="menu"):
     chat: str
 def menu_data(level, bot_id, operation, chat) -> str               # accepts int or str
 
-# olgram/utils/mix.py
+# zhugram/utils/mix.py
 async def send_stored_message(storage: dict, bot: Bot, chat_id: int) -> Message
 def stored_file_id(message: Message) -> str | None
 ```
@@ -376,9 +376,9 @@ def test_menu_data_matches_old_format():
 
 - [ ] **Step 4: Run everything.** `poetry run pytest tests -q && poetry run flake8`. Expected: PASS with no edits to Task 2's tests, except a new test that a location mailing is delivered.
 
-- [ ] **Step 5: Check no old API remains.** `grep -rnE "aioredis|state=\"\*\"|get_current\(|executor|contextvars" --include='*.py' olgram server main.py`. Expected: no output.
+- [ ] **Step 5: Check no old API remains.** `grep -rnE "aioredis|state=\"\*\"|get_current\(|executor|contextvars" --include='*.py' zhugram server main.py`. Expected: no output.
 
-- [ ] **Step 6: Commit** — `feat: run the Olgram bot on aiogram 3`
+- [ ] **Step 6: Commit** — `feat: run the Zhugram bot on aiogram 3`
 
 ---
 
@@ -393,18 +393,18 @@ def test_menu_data_matches_old_format():
 - [ ] **Step 2: Build and start.**
 
 ```bash
-docker build -t olgram:aiogram3 .
-docker run --rm --entrypoint python olgram:aiogram3 -c "import main"
+docker build -t zhugram:aiogram3 .
+docker run --rm --entrypoint python zhugram:aiogram3 -c "import main"
 ```
 
 Expected: the build succeeds. The import may stop only on a missing environment variable.
 
 - [ ] **Step 3: Test the upgrade on a copy of real data.** The owner restores a Postgres backup to a test database. Run `aerich upgrade` and `python migrate.py` from the new image, then decrypt one token. Expected: "No upgrade items found", and a valid token. Never print the token.
 
-- [ ] **Step 4: Live check with a separate test Olgram bot.** Add a bot; exchange text, photo and album messages in private and in a group; use reply threads, `/ban`, `/tag`, an edit, a mailing, an inline template, and a second language. Record the results in `docs/release-stage1.md`.
+- [ ] **Step 4: Live check with a separate test Zhugram bot.** Add a bot; exchange text, photo and album messages in private and in a group; use reply threads, `/ban`, `/tag`, an edit, a mailing, an inline template, and a second language. Record the results in `docs/release-stage1.md`.
 
 - [ ] **Step 5: Write the release steps** in `docs/release-stage1.md`:
-  1. **Save the running images first**: `docker tag` and `docker save` for each Olgram service and Redis. The old image cannot be rebuilt, because its Debian release was removed from the package servers. Without a saved copy there is no rollback.
+  1. **Save the running images first**: `docker tag` and `docker save` for each Zhugram service and Redis. The old image cannot be rebuilt, because its Debian release was removed from the package servers. Without a saved copy there is no rollback.
   2. Back up Postgres.
   3. Build and start the new version. Watch the logs for errors.
   4. To roll back, load the saved images. There are no database changes to undo.

@@ -3,7 +3,7 @@ from datetime import timedelta
 
 import pytest
 
-from olgram.models.models import BannedUser
+from zhugram.models.models import BannedUser
 from tests.support.updates import bot_user, edited, group, message, private_chat, user
 from tests.support.wait import eventually
 

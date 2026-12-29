@@ -1,8 +1,8 @@
-"""Places where a plain port from aiogram 2 to 3 would have changed the behaviour of the Olgram bot."""
+"""Places where a plain port from aiogram 2 to 3 would have changed the behaviour of the Zhugram bot."""
 import pytest
 
-from olgram.commands import bot_actions
-from olgram.models.models import Bot, MailingUser
+from zhugram.commands import bot_actions
+from zhugram.models.models import Bot, MailingUser
 from tests.support.screen import menu_buttons, popups, sent_texts
 from tests.support.stack import feed_constructor
 from tests.support.updates import callback, message, private_chat, user
@@ -113,7 +113,7 @@ async def test_failed_download_does_not_log_the_token(tg, bot, caplog):
 
     assert sent_texts(tg) == ["Не удалось загрузить файл (слишком большой размер?)"]
     assert "Error downloading file" in caplog.text
-    assert "OLGRAM" not in caplog.text
+    assert "ZHUGRAM" not in caplog.text
 
 
 @pytest.mark.parametrize("code, description, left", [

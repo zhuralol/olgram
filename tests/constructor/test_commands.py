@@ -1,4 +1,4 @@
-"""Simple commands of the Olgram bot, and who may use them."""
+"""Simple commands of the Zhugram bot, and who may use them."""
 import pytest
 
 from tests.support.screen import popups, sent_texts
@@ -6,9 +6,8 @@ from tests.support.stack import feed_constructor, limited_access
 from tests.support.updates import callback, group, message, private_chat, user
 
 START_TEXT = """\
-Olgram Bot — это конструктор ботов обратной связи в Telegram. Подробнее \
-<a href="https://olgrambot.readthedocs.io">читайте здесь</a>. Следите за обновлениями \
-<a href="https://t.me/civsoc_it">здесь</a>.
+Zhugram — это конструктор ботов обратной связи в Telegram. Подробнее \
+<a href="https://github.com/zhuralol/olgram/tree/main/docs/source">читайте здесь</a>.
 
 Используйте эти команды, чтобы управлять этим ботом:
 
@@ -18,8 +17,7 @@ Olgram Bot — это конструктор ботов обратной свя�
 /help - помощь"""
 
 HELP_TEXT = """\
-Читайте инструкции на нашем сайте https://olgrambot.readthedocs.io
-Техническая поддержка: @civsocit_feedback_bot
+Читайте инструкции: https://github.com/zhuralol/olgram/tree/main/docs/source
 Версия 0.8"""
 
 NO_BOTS_TEXT = """\

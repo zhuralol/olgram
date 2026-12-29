@@ -8,9 +8,9 @@ from aiogram.methods import SendMessage
 from tortoise.expressions import F
 
 from locales.locale import _
-from olgram.models.models import (Bot, GroupChat, BotStartMessage, BotSecondMessage, MailingUser,
-                                  PersonTopic)
-from olgram.settings import ServerSettings
+from zhugram.models.models import (Bot, GroupChat, BotStartMessage, BotSecondMessage, MailingUser,
+                                   PersonTopic)
+from zhugram.settings import ServerSettings
 from server import topic_replies, topics
 from server.errors import is_chat_not_found, is_unreachable
 from server.inlines import inline_handler

@@ -1,8 +1,8 @@
 [tool.poetry]
-name = "olgram"
+name = "zhugram"
 version = "0.2.0"
 description = ""
-authors = ["Olgram <t.me/civsocit_feedback_bot>"]
+authors = ["zhuralol"]
 license = "CC0"
 
 [tool.poetry.dependencies]

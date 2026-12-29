@@ -43,8 +43,8 @@ def edited(update: dict, **changes) -> dict:
 
 
 def callback(from_user: dict, data: str) -> dict:
-    """A press on an inline button under a message of the Olgram bot"""
-    menu = message(bot_user("999:OLGRAM"), private_chat(from_user["id"]), "menu")["message"]
+    """A press on an inline button under a message of the Zhugram bot"""
+    menu = message(bot_user("999:ZHUGRAM"), private_chat(from_user["id"]), "menu")["message"]
     return {"update_id": next(_ids),
             "callback_query": {"id": str(next(_ids)), "from": from_user, "message": menu, "data": data,
                                "chat_instance": "1"}}

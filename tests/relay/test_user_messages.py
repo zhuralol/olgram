@@ -3,7 +3,7 @@ import asyncio
 
 import pytest
 
-from olgram.models.models import BannedUser, BotStartMessage, MailingUser
+from zhugram.models.models import BannedUser, BotStartMessage, MailingUser
 from tests.support.updates import message, private_chat, user
 from tests.support.wait import eventually
 

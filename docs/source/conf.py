@@ -2,9 +2,9 @@
 
 # -- Project information
 
-project = 'Olgram'
-copyright = '2025, Olgram team'
-author = 'olgram-team'
+project = 'Zhugram'
+copyright = '2025, Zhugram team'
+author = 'zhugram-team'
 
 release = '0.8'
 version = '0.8'

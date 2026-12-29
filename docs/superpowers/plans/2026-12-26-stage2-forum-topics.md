@@ -35,13 +35,13 @@
 
 | File | Responsibility |
 |---|---|
-| `olgram/models/models.py` | `Bot.enable_topics`, `PersonTopic` |
+| `zhugram/models/models.py` | `Bot.enable_topics`, `PersonTopic` |
 | `server/topics.py` (new) | Finding, creating and delivering to topics; fallback notice |
 | `server/topic_replies.py` (new) | Operator messages and edits in topics |
 | `server/albums.py` (new) | Collects album parts and decides once |
 | `server/custom.py` | Chooses between topics and the existing relay |
 | `server/errors.py` | Adds topic errors |
-| `olgram/commands/{menu,bot_actions}.py` | The option and its checks |
+| `zhugram/commands/{menu,bot_actions}.py` | The option and its checks |
 
 ---
 
@@ -68,8 +68,8 @@ Needs a test bot token and a test supergroup from the owner. Nothing from this s
 ### Task 2: Data model
 
 **Files:**
-- Modify: `olgram/models/models.py`
-- Create: `olgram/migrations/models/26_<timestamp>_update.sql`
+- Modify: `zhugram/models/models.py`
+- Create: `zhugram/migrations/models/26_<timestamp>_update.sql`
 - Test: `tests/test_person_topic.py`
 
 **Interfaces — Produces:**
@@ -280,7 +280,7 @@ ALBUM_WAIT_SECONDS = 1.5
 ### Task 7: Option, privacy text, translations, docs
 
 **Files:**
-- Modify: `olgram/commands/menu.py`, `olgram/commands/bot_actions.py`, `server/custom.py`, `locales/{en,uk,zh}/LC_MESSAGES/olgram.po`, `docs/source/options.rst`
+- Modify: `zhugram/commands/menu.py`, `zhugram/commands/bot_actions.py`, `server/custom.py`, `locales/{en,uk,zh}/LC_MESSAGES/zhugram.po`, `docs/source/options.rst`
 - Test: `tests/constructor/test_topics_option.py`, `tests/relay/test_privacy.py`, `tests/test_translations.py`
 
 **Interfaces — Produces:** in `bot_actions.py`, `async def topics_problem(bot: Bot) -> str | None` and `async def topics(bot: Bot, call: CallbackQuery) -> None`.
@@ -323,10 +323,10 @@ ALBUM_WAIT_SECONDS = 1.5
 **Files:**
 - Create: `docs/release-stage2.md`
 
-- [ ] **Step 1: Live check** with the test Olgram bot and two people: every row of the spec's "Operators to person" table; albums with and without `!`; all four edit rules; delete a topic, close a topic, remove the bot's topic rights, disable topics; turn the option off and on. Confirm a bot without topics behaves as before. Record the results.
+- [ ] **Step 1: Live check** with the test Zhugram bot and two people: every row of the spec's "Operators to person" table; albums with and without `!`; all four edit rules; delete a topic, close a topic, remove the bot's topic rights, disable topics; turn the option off and on. Confirm a bot without topics behaves as before. Record the results.
 - [ ] **Step 2: Write the release steps:**
   1. Save the running images and back up Postgres.
-  2. Start `olgrambot` first and wait for the migration to finish, then start `olgram1` and `olgram2`. Every container runs migrations at startup, and this one must run only once.
+  2. Start `zhugrambot` first and wait for the migration to finish, then start `zhugram1` and `zhugram2`. Every container runs migrations at startup, and this one must run only once.
   3. Turn topics on for the owner's bot first.
   4. To roll back, load the saved images. The added table and column do not affect the stage 1 code.
 - [ ] **Step 3: Commit** — `docs: stage 2 release notes`

@@ -1,6 +1,6 @@
 """Shows how the real Telegram answers in the cases that topics depend on (server/errors.py, server/topics.py).
 
-You need a TEST bot that no Olgram uses, and a test supergroup with topics where the bot is an administrator who can
+You need a TEST bot that no Zhugram uses, and a test supergroup with topics where the bot is an administrator who can
 manage topics and delete messages. The script creates topics there and deletes them at the end.
 
     TEST_BOT_TOKEN=... TEST_GROUP_ID=-100... .venv/bin/python docs/superpowers/notes/check_topics.py

@@ -18,24 +18,24 @@ msgstr ""
 "Generated-By: pygettext.py 1.5\n"
 "X-Generator: Poedit 3.4.2\n"
 
-#: olgram/commands/admin.py:21 olgram/commands/info.py:21
-#: olgram/commands/promo.py:23 olgram/commands/promo.py:39
+#: zhugram/commands/admin.py:21 zhugram/commands/info.py:21
+#: zhugram/commands/promo.py:23 zhugram/commands/promo.py:39
 msgid "Недостаточно прав"
 msgstr "Недостатньо прав"
 
-#: olgram/commands/admin.py:27
+#: zhugram/commands/admin.py:27
 msgid "Нужно указать имя бота"
 msgstr "Потрібно вказати ім'я бота"
 
-#: olgram/commands/admin.py:33
+#: zhugram/commands/admin.py:33
 msgid "Такого бота нет в системе"
 msgstr "Такого бота немає в системі"
 
-#: olgram/commands/admin.py:39 olgram/commands/admin.py:53
+#: zhugram/commands/admin.py:39 zhugram/commands/admin.py:53
 msgid "Пропустить"
 msgstr "Пропустити"
 
-#: olgram/commands/admin.py:42
+#: zhugram/commands/admin.py:42
 msgid ""
 "Введите текст, который будет отправлен владельцу бота {0}. Напишите "
 "'Пропустить' чтобы отменить"
@@ -43,59 +43,59 @@ msgstr ""
 "Введіть текст, який буде надіслано власнику бота {0}. Напишіть 'Пропустити', "
 "щоб скасувати"
 
-#: olgram/commands/admin.py:50
+#: zhugram/commands/admin.py:50
 msgid "Поддерживается только текст"
 msgstr "Підтримується лише текст"
 
-#: olgram/commands/admin.py:55 olgram/commands/admin.py:71
+#: zhugram/commands/admin.py:55 zhugram/commands/admin.py:71
 msgid "Отменено"
 msgstr "Скасовано"
 
-#: olgram/commands/admin.py:61 olgram/commands/admin.py:69
+#: zhugram/commands/admin.py:61 zhugram/commands/admin.py:69
 msgid "Отправить"
 msgstr "Надіслати"
 
-#: olgram/commands/admin.py:62
+#: zhugram/commands/admin.py:62
 msgid "Отменить"
 msgstr "Скасувати"
 
-#: olgram/commands/admin.py:81
+#: zhugram/commands/admin.py:81
 msgid "Отправлено"
 msgstr "Надіслано"
 
-#: olgram/commands/bot_actions.py:27
+#: zhugram/commands/bot_actions.py:27
 msgid "Бот удалён"
 msgstr "Бот видалений"
 
-#: olgram/commands/bot_actions.py:49 olgram/commands/bot_actions.py:67
+#: zhugram/commands/bot_actions.py:49 zhugram/commands/bot_actions.py:67
 msgid "Текст сброшен"
 msgstr "Текст скинутий"
 
-#: olgram/commands/bot_actions.py:81
+#: zhugram/commands/bot_actions.py:81
 msgid "Выбран личный чат"
 msgstr "Вибраний особистий чат"
 
-#: olgram/commands/bot_actions.py:94
+#: zhugram/commands/bot_actions.py:94
 msgid "Бот вышел из чатов"
 msgstr "Бот вийшов із чатів"
 
-#: olgram/commands/bot_actions.py:100
+#: zhugram/commands/bot_actions.py:100
 msgid "Нельзя привязать бота к этому чату"
 msgstr "Не можна прив'язати робота до цього чату"
 
-#: olgram/commands/bot_actions.py:104
+#: zhugram/commands/bot_actions.py:104
 msgid "Выбран чат {0}"
 msgstr "Вибраний чат {0}"
 
-#: olgram/commands/bots.py:46
+#: zhugram/commands/bots.py:46
 msgid ""
-"У вас уже слишком много ботов. Удалите какой-нибудь свой бот из Olgram(/"
+"У вас уже слишком много ботов. Удалите какой-нибудь свой бот из Zhugram(/"
 "mybots -> (Выбрать бота) -> Удалить бот)"
 msgstr ""
-"У вас вже надто багато роботів. Видаліть якийсь свій бот з Olgram(/mybots -> "
+"У вас вже надто багато роботів. Видаліть якийсь свій бот з Zhugram(/mybots -> "
 "(Вибрати бота) -> Видалити бот)"
 
-#: olgram/commands/bots.py:50
+#: zhugram/commands/bots.py:50
 msgid ""
 "\n"
 "    Чтобы подключить бот, вам нужно выполнить три действия:\n"
@@ -124,7 +124,7 @@ msgstr ""
 "     \n"
 "     "
 
-#: olgram/commands/bots.py:70
+#: zhugram/commands/bots.py:70
 msgid ""
 "\n"
 "        Это не токен бота.\n"
@@ -140,7 +140,7 @@ msgstr ""
 "abc123_AbcdEFghijKLMnopqrstu12\n"
 "         "
 
-#: olgram/commands/bots.py:77
+#: zhugram/commands/bots.py:77
 msgid ""
 "\n"
 "        Не удалось запустить этого бота: неверный токен\n"
@@ -150,7 +150,7 @@ msgstr ""
 "        Не вдалося запустити цього бота: неправильний токен\n"
 "        "
 
-#: olgram/commands/bots.py:82
+#: zhugram/commands/bots.py:82
 msgid ""
 "\n"
 "        Не удалось запустить этого бота: непредвиденная ошибка\n"
@@ -160,7 +160,7 @@ msgstr ""
 "        Не вдалося запустити цього бота: непередбачена помилка\n"
 "        "
 
-#: olgram/commands/bots.py:87
+#: zhugram/commands/bots.py:87
 msgid ""
 "\n"
 "        Такой бот уже есть в базе данных\n"
@@ -170,39 +170,39 @@ msgstr ""
 "        Такий бот вже є у базі даних\n"
 "        "
 
-#: olgram/commands/bots.py:122
+#: zhugram/commands/bots.py:122
 msgid "Бот добавлен! Список ваших ботов: /mybots"
 msgstr "Бот доданий! Список ваших роботів: /mybots"
 
-#: olgram/commands/info.py:34
+#: zhugram/commands/info.py:34
 msgid "Количество ботов: {0}\n"
 msgstr "Кількість ботів: {0}\n"
 
-#: olgram/commands/info.py:35
+#: zhugram/commands/info.py:35
 msgid "Количество пользователей (у конструктора): {0}\n"
 msgstr "Кількість користувачів (у конструктора): {0}\n"
 
-#: olgram/commands/info.py:36
+#: zhugram/commands/info.py:36
 msgid "Шаблонов ответов: {0}\n"
 msgstr "Шаблонів відповідей: {0}\n"
 
-#: olgram/commands/info.py:37
+#: zhugram/commands/info.py:37
 msgid "Входящих сообщений у всех ботов: {0}\n"
 msgstr "Вхідних повідомлень у всіх роботів: {0}\n"
 
-#: olgram/commands/info.py:38
+#: zhugram/commands/info.py:38
 msgid "Исходящих сообщений у всех ботов: {0}\n"
 msgstr "Вихідних повідомлень у всіх роботів: {0}\n"
 
-#: olgram/commands/info.py:39
+#: zhugram/commands/info.py:39
 msgid "Промо-кодов выдано: {0}\n"
 msgstr "Промо-кодів видано: {0}\n"
 
-#: olgram/commands/info.py:40
+#: zhugram/commands/info.py:40
 msgid "Рекламную плашку выключили: {0}\n"
 msgstr ""
 
-#: olgram/commands/menu.py:33
+#: zhugram/commands/menu.py:33
 msgid ""
 "\n"
 "        У вас нет добавленных ботов.\n"
@@ -217,25 +217,25 @@ msgstr ""
 "        \n"
 "        "
 
-#: olgram/commands/menu.py:48
+#: zhugram/commands/menu.py:48
 msgid "Ваши боты"
 msgstr "Ваші боти"
 
-#: olgram/commands/menu.py:69
+#: zhugram/commands/menu.py:69
 msgid "Личные сообщения"
 msgstr "Особисті повідомлення"
 
-#: olgram/commands/menu.py:74
+#: zhugram/commands/menu.py:74
 msgid "❗️ Выйти из всех чатов"
 msgstr "❗️ Вийти зі всіх чатів"
 
-#: olgram/commands/menu.py:79 olgram/commands/menu.py:124
-#: olgram/commands/menu.py:156 olgram/commands/menu.py:209
-#: olgram/commands/menu.py:390
+#: zhugram/commands/menu.py:79 zhugram/commands/menu.py:124
+#: zhugram/commands/menu.py:156 zhugram/commands/menu.py:209
+#: zhugram/commands/menu.py:390
 msgid "<< Назад"
 msgstr "<< Назад"
 
-#: olgram/commands/menu.py:85
+#: zhugram/commands/menu.py:85
 msgid ""
 "\n"
 "        Этот бот не добавлен в чаты, поэтому все сообщения будут приходить "
@@ -243,7 +243,7 @@ msgid ""
 "        Чтобы подключить чат — добавьте бот @{0} в чат, откройте это меню "
 "ещё раз и выберите добавленный чат.\n"
 "        Если ваш бот состоял в групповом чате до того, как его добавили в "
-"Olgram - удалите бота из чата и добавьте\n"
+"Zhugram - удалите бота из чата и добавьте\n"
 "        снова.\n"
 "        "
 msgstr ""
@@ -253,12 +253,12 @@ msgstr ""
 "        Щоб підключити чат — додайте бот @{0} до чату, відкрийте це меню ще "
 "раз і виберіть доданий чат.\n"
 "        Якщо ваш бот перебував у груповому чаті до того, як його додали до "
-"Olgram - видаліть бота з чату та додайте\n"
+"Zhugram - видаліть бота з чату та додайте\n"
 "        знову.\n"
 "        \n"
 "        "
 
-#: olgram/commands/menu.py:92
+#: zhugram/commands/menu.py:92
 msgid ""
 "\n"
 "        В этом разделе вы можете привязать бота @{0} к чату.\n"
@@ -271,53 +271,51 @@ msgstr ""
 "        \n"
 "        "
 
-#: olgram/commands/menu.py:104
+#: zhugram/commands/menu.py:104
 msgid "Текст"
 msgstr "Текст"
 
-#: olgram/commands/menu.py:109
+#: zhugram/commands/menu.py:109
 msgid "Чат"
 msgstr "Чат"
 
-#: olgram/commands/menu.py:114
+#: zhugram/commands/menu.py:114
 msgid "Удалить бот"
 msgstr "Видалити бот"
 
-#: olgram/commands/menu.py:119
+#: zhugram/commands/menu.py:119
 msgid "Статистика"
 msgstr "Статистика"
 
-#: olgram/commands/menu.py:128
+#: zhugram/commands/menu.py:128
 msgid "Опции"
 msgstr "Опції"
 
-#: olgram/commands/menu.py:134 olgram/commands/menu.py:190
+#: zhugram/commands/menu.py:134 zhugram/commands/menu.py:190
 msgid "Рассылка"
 msgstr ""
 
-#: olgram/commands/menu.py:139
+#: zhugram/commands/menu.py:139
 msgid ""
 "\n"
 "    Управление ботом @{0}.\n"
 "\n"
 "    Если у вас возникли вопросы по настройке бота, то посмотрите нашу "
-"справку /help или напишите нам\n"
-"    @civsocit_feedback_bot\n"
+"справку /help\n"
 "    "
 msgstr ""
 "\n"
 "    Управління роботом @{0}.\n"
 "\n"
 "    Якщо у вас виникли питання з налаштування бота, подивіться нашу довідку /"
-"help або напишіть нам\n"
-"    @civsocit_feedback_bot\n"
+"help\n"
 "    "
 
-#: olgram/commands/menu.py:151
+#: zhugram/commands/menu.py:151
 msgid "Да, удалить бот"
 msgstr "Так, видалити бот"
 
-#: olgram/commands/menu.py:160
+#: zhugram/commands/menu.py:160
 msgid ""
 "\n"
 "    Вы уверены, что хотите удалить бота @{0}?\n"
@@ -327,114 +325,114 @@ msgstr ""
 "    Ви впевнені, що хочете видалити бота @{0}?\n"
 "    "
 
-#: olgram/commands/menu.py:169
+#: zhugram/commands/menu.py:169
 msgid "Потоки сообщений"
 msgstr "Потоки повідомлень"
 
-#: olgram/commands/menu.py:174
+#: zhugram/commands/menu.py:174
 msgid "Данные пользователя"
 msgstr "Дані користувача"
 
-#: olgram/commands/menu.py:179
+#: zhugram/commands/menu.py:179
 msgid "Антифлуд"
 msgstr "Антифлуд"
 
-#: olgram/commands/menu.py:184
+#: zhugram/commands/menu.py:184
 #, fuzzy
 #| msgid "Автоответчик"
 msgid "Автоответчик всегда"
 msgstr "Автовідповідач"
 
-#: olgram/commands/menu.py:195
+#: zhugram/commands/menu.py:195
 msgid "Прерывать поток"
 msgstr ""
 
-#: olgram/commands/menu.py:203
-msgid "Olgram подпись"
-msgstr "Olgram підпис"
+#: zhugram/commands/menu.py:203
+msgid "Zhugram подпись"
+msgstr "Zhugram підпис"
 
-#: olgram/commands/menu.py:214 olgram/commands/menu.py:215
+#: zhugram/commands/menu.py:214 zhugram/commands/menu.py:215
 msgid "включены"
 msgstr "включені"
 
-#: olgram/commands/menu.py:214 olgram/commands/menu.py:215
+#: zhugram/commands/menu.py:214 zhugram/commands/menu.py:215
 msgid "выключены"
 msgstr "вимкнені"
 
-#: olgram/commands/menu.py:216
+#: zhugram/commands/menu.py:216
 #, fuzzy
 #| msgid "включены"
 msgid "включен"
 msgstr "включені"
 
-#: olgram/commands/menu.py:216 olgram/commands/menu.py:217
+#: zhugram/commands/menu.py:216 zhugram/commands/menu.py:217
 #, fuzzy
 #| msgid "выключены"
 msgid "выключен"
 msgstr "вимкнені"
 
-#: olgram/commands/menu.py:217
+#: zhugram/commands/menu.py:217
 #, fuzzy
 #| msgid "включены"
 msgid "включён"
 msgstr "включені"
 
-#: olgram/commands/menu.py:218
+#: zhugram/commands/menu.py:218
 msgid "да"
 msgstr "Ча"
 
-#: olgram/commands/menu.py:218
+#: zhugram/commands/menu.py:218
 msgid "нет"
 msgstr ""
 
-#: olgram/commands/menu.py:219 olgram/commands/menu.py:231
+#: zhugram/commands/menu.py:219 zhugram/commands/menu.py:231
 msgid "включена"
 msgstr "включена"
 
-#: olgram/commands/menu.py:219 olgram/commands/menu.py:231
+#: zhugram/commands/menu.py:219 zhugram/commands/menu.py:231
 msgid "выключена"
 msgstr "вимкнена"
 
-#: olgram/commands/menu.py:220
+#: zhugram/commands/menu.py:220
 msgid ""
 "\n"
-"    <a href=\"https://olgrambot.readthedocs.io/ru/latest/options."
-"html#threads\">Потоки сообщений</a>: <b>{0}</b>\n"
-"    <a href=\"https://olgrambot.readthedocs.io/ru/latest/options.html#user-"
+"    <a href=\"https://github.com/zhuralol/olgram/blob/main/docs/source/options."
+"rst#threads\">Потоки сообщений</a>: <b>{0}</b>\n"
+"    <a href=\"https://github.com/zhuralol/olgram/blob/main/docs/source/options.rst#user-"
 "info\">Данные пользователя</a>: <b>{1}</b>\n"
-"    <a href=\"https://olgrambot.readthedocs.io/ru/latest/options."
-"html#antiflood\">Антифлуд</a>: <b>{2}</b>\n"
-"    <a href=\"https://olgrambot.readthedocs.io/ru/latest/options."
-"html#always_second_message\">Автоответчик всегда</a>: <b>{3}</b>\n"
-"    <a href=\"https://olgrambot.readthedocs.io/ru/latest/options."
-"html#thread_interrupt\">Прерывать поток</a>: <b>{4}</b>\n"
-"    <a href=\"https://olgrambot.readthedocs.io/ru/latest/options."
-"html#mailing\">Рассылка</a>: <b>{5}</b>\n"
+"    <a href=\"https://github.com/zhuralol/olgram/blob/main/docs/source/options."
+"rst#antiflood\">Антифлуд</a>: <b>{2}</b>\n"
+"    <a href=\"https://github.com/zhuralol/olgram/blob/main/docs/source/options."
+"rst#always_second_message\">Автоответчик всегда</a>: <b>{3}</b>\n"
+"    <a href=\"https://github.com/zhuralol/olgram/blob/main/docs/source/options."
+"rst#thread_interrupt\">Прерывать поток</a>: <b>{4}</b>\n"
+"    <a href=\"https://github.com/zhuralol/olgram/blob/main/docs/source/options."
+"rst#mailing\">Рассылка</a>: <b>{5}</b>\n"
 "    "
 msgstr ""
 
-#: olgram/commands/menu.py:232
-msgid "Olgram подпись: <b>{0}</b>"
-msgstr "Olgram підпис: <b>{0}</b>"
+#: zhugram/commands/menu.py:232
+msgid "Zhugram подпись: <b>{0}</b>"
+msgstr "Zhugram підпис: <b>{0}</b>"
 
-#: olgram/commands/menu.py:259 olgram/commands/menu.py:421
-#: olgram/commands/menu.py:480
+#: zhugram/commands/menu.py:259 zhugram/commands/menu.py:421
+#: zhugram/commands/menu.py:480
 msgid "<< Завершить редактирование"
 msgstr "<< Завершити редагування"
 
-#: olgram/commands/menu.py:263
+#: zhugram/commands/menu.py:263
 msgid "Автоответчик"
 msgstr "Автовідповідач"
 
-#: olgram/commands/menu.py:268 olgram/commands/menu.py:435
+#: zhugram/commands/menu.py:268 zhugram/commands/menu.py:435
 msgid "Сбросить текст"
 msgstr "Скинути текст"
 
-#: olgram/commands/menu.py:273 olgram/commands/menu.py:440
+#: zhugram/commands/menu.py:273 zhugram/commands/menu.py:440
 msgid "[все языки]"
 msgstr ""
 
-#: olgram/commands/menu.py:290
+#: zhugram/commands/menu.py:290
 msgid ""
 "\n"
 "    Сейчас вы редактируете текст, который отправляется после того, как "
@@ -447,17 +445,17 @@ msgid ""
 "    "
 msgstr ""
 
-#: olgram/commands/menu.py:300 olgram/commands/menu.py:467
+#: zhugram/commands/menu.py:300 zhugram/commands/menu.py:467
 msgid " (для языка {0})"
 msgstr ""
 
-#: olgram/commands/menu.py:313
+#: zhugram/commands/menu.py:313
 #, fuzzy
 #| msgid "Отменить"
 msgid "<< Отменить рассылку"
 msgstr "Скасувати"
 
-#: olgram/commands/menu.py:317
+#: zhugram/commands/menu.py:317
 msgid ""
 "\n"
 "    Напишите сообщение, которое нужно разослать всем подписчикам вашего бота "
@@ -470,15 +468,15 @@ msgid ""
 "    "
 msgstr ""
 
-#: olgram/commands/menu.py:367
+#: zhugram/commands/menu.py:367
 msgid "Не удалось загрузить файл (слишком большой размер?)"
 msgstr ""
 
-#: olgram/commands/menu.py:374
+#: zhugram/commands/menu.py:374
 msgid "Да, начать рассылку"
 msgstr ""
 
-#: olgram/commands/menu.py:394
+#: zhugram/commands/menu.py:394
 msgid ""
 "\n"
 "    Статистика по боту @{0}\n"
@@ -498,15 +496,15 @@ msgstr ""
 "    Забанено користувачів: <b>{4}</b>\n"
 "    "
 
-#: olgram/commands/menu.py:425
+#: zhugram/commands/menu.py:425
 msgid "Предыдущий текст"
 msgstr "Попередній текст"
 
-#: olgram/commands/menu.py:430
+#: zhugram/commands/menu.py:430
 msgid "Шаблоны ответов..."
 msgstr "Шаблони відповідей..."
 
-#: olgram/commands/menu.py:457
+#: zhugram/commands/menu.py:457
 msgid ""
 "\n"
 "    Сейчас вы редактируете текст автоответчика. Это сообщение отправляется в "
@@ -519,11 +517,11 @@ msgid ""
 "    "
 msgstr ""
 
-#: olgram/commands/menu.py:466
+#: zhugram/commands/menu.py:466
 msgid "отключено"
 msgstr "відключено"
 
-#: olgram/commands/menu.py:484
+#: zhugram/commands/menu.py:484
 msgid ""
 "\n"
 "    Сейчас вы редактируете шаблоны ответов для @{0}. Текущие шаблоны:\n"
@@ -549,51 +547,51 @@ msgstr ""
 "    \n"
 "    "
 
-#: olgram/commands/menu.py:503
+#: zhugram/commands/menu.py:503
 msgid "(нет шаблонов)"
 msgstr "(Немає шаблонів)"
 
-#: olgram/commands/menu.py:565
+#: zhugram/commands/menu.py:565
 msgid "У вас нет шаблонов, чтобы их удалять"
 msgstr "У вас немає шаблонів, щоб їх видаляти"
 
-#: olgram/commands/menu.py:567
+#: zhugram/commands/menu.py:567
 msgid "Неправильное число. Чтобы удалить шаблон, введите число от 0 до {0}"
 msgstr "Неправильне число. Щоб видалити шаблон, введіть число від 0 до {0}"
 
-#: olgram/commands/menu.py:575
+#: zhugram/commands/menu.py:575
 msgid "У вашего бота уже слишком много шаблонов"
 msgstr "У вашого бота вже дуже багато шаблонів"
 
-#: olgram/commands/menu.py:579
+#: zhugram/commands/menu.py:579
 msgid "Такой текст уже есть в списке шаблонов"
 msgstr "Такий текст вже є у списку шаблонів"
 
-#: olgram/commands/menu.py:597
+#: zhugram/commands/menu.py:597
 msgid "У вас нет прав на этого бота"
 msgstr "У вас немає прав на цього бота"
 
-#: olgram/commands/menu.py:617 olgram/commands/menu.py:643
+#: zhugram/commands/menu.py:617 zhugram/commands/menu.py:643
 msgid "Рассылка была совсем недавно, подождите немного"
 msgstr ""
 
-#: olgram/commands/menu.py:619 olgram/commands/menu.py:645
+#: zhugram/commands/menu.py:619 zhugram/commands/menu.py:645
 msgid "Нет пользователей для рассылки"
 msgstr ""
 
-#: olgram/commands/menu.py:647
+#: zhugram/commands/menu.py:647
 msgid "Рассылка запущена"
 msgstr "Розсилка запущена"
 
-#: olgram/commands/menu.py:649
+#: zhugram/commands/menu.py:649
 msgid "Рассылка завершена, отправлено {0} сообщений"
 msgstr "Розсилка завершена, надіслано {0} повідомлень"
 
-#: olgram/commands/menu.py:651
+#: zhugram/commands/menu.py:651
 msgid "Устарело, создайте новую рассылку"
 msgstr "Застаріло, створіть нову розсилку"
 
-#: olgram/commands/promo.py:27
+#: zhugram/commands/promo.py:27
 msgid ""
 "Новый промокод\n"
 "```{0}```"
@@ -601,42 +599,41 @@ msgstr ""
 "Новий промокод\n"
 "```{0}```"
 
-#: olgram/commands/promo.py:46
+#: zhugram/commands/promo.py:46
 msgid "Неправильный токен"
 msgstr "Неправильний токен"
 
-#: olgram/commands/promo.py:49
+#: zhugram/commands/promo.py:49
 msgid "Такого кода не существует"
 msgstr "Такого коду не існує"
 
-#: olgram/commands/promo.py:59
+#: zhugram/commands/promo.py:59
 msgid "Промокод отозван"
 msgstr "Промокод відкликаний"
 
-#: olgram/commands/promo.py:70
+#: zhugram/commands/promo.py:70
 msgid ""
 "Укажите аргумент: промокод. Например: <pre>/setpromo my-promo-code</pre>"
 msgstr ""
 "Зазначте аргумент: промокод. Наприклад: <pre>/setpromo my-promo-code</pre>"
 
-#: olgram/commands/promo.py:78 olgram/commands/promo.py:82
+#: zhugram/commands/promo.py:78 zhugram/commands/promo.py:82
 msgid "Промокод не найден"
 msgstr "Промокод не знайдено"
 
-#: olgram/commands/promo.py:85
+#: zhugram/commands/promo.py:85
 msgid "Промокод уже использован"
 msgstr "Промокод уже використаний"
 
-#: olgram/commands/promo.py:91
+#: zhugram/commands/promo.py:91
 msgid "Промокод активирован! Спасибо 🙌"
 msgstr "Промокод активовано! Дякую 🙌"
 
-#: olgram/commands/start.py:23
+#: zhugram/commands/start.py:23
 msgid ""
 "\n"
-"    Olgram Bot — это конструктор ботов обратной связи в Telegram. Подробнее "
-"<a href=\"https://olgrambot.readthedocs.io\">читайте здесь</a>. Следите за "
-"обновлениями <a href=\"https://t.me/civsoc_it\">здесь</a>.\n"
+"    Zhugram — это конструктор ботов обратной связи в Telegram. Подробнее "
+"<a href=\"https://github.com/zhuralol/olgram/tree/main/docs/source\">читайте здесь</a>.\n"
 "\n"
 "    Используйте эти команды, чтобы управлять этим ботом:\n"
 "\n"
@@ -647,9 +644,8 @@ msgid ""
 "    "
 msgstr ""
 "\n"
-"    Olgram Bot - це конструктор роботів зворотного зв'язку в Telegram. "
-"Докладніше <a href=\"https://olgrambot.readthedocs.io\">читайте тут</a>. "
-"Слідкуйте за оновленнями <a href=\"https://t.me/civsoc_it\">тут</a>.\n"
+"    Zhugram - це конструктор роботів зворотного зв'язку в Telegram. "
+"Докладніше <a href=\"https://github.com/zhuralol/olgram/tree/main/docs/source\">читайте тут</a>.\n"
 "\n"
 "    Використовуйте ці команди, щоб керувати цим ботом:\n"
 "\n"
@@ -660,22 +656,20 @@ msgstr ""
 "    \n"
 "    "
 
-#: olgram/commands/start.py:43
+#: zhugram/commands/start.py:43
 msgid ""
 "\n"
-"    Читайте инструкции на нашем сайте https://olgrambot.readthedocs.io\n"
-"    Техническая поддержка: @civsocit_feedback_bot\n"
+"    Читайте инструкции: https://github.com/zhuralol/olgram/tree/main/docs/source\n"
 "    Версия {0}\n"
 "    "
 msgstr ""
 "\n"
-"    Читайте інструкції на нашому сайті https://olgrambot.readthedocs.io\n"
-"    Технічна підтримка: @civsocit_feedback_bot\n"
+"    Читайте інструкції: https://github.com/zhuralol/olgram/tree/main/docs/source\n"
 "    Версія {0}\n"
 "    \n"
 "    "
 
-#: olgram/models/models.py:30
+#: zhugram/models/models.py:30
 msgid ""
 "\n"
 "    Здравствуйте!\n"
@@ -688,11 +682,11 @@ msgstr ""
 "    \n"
 "    "
 
-#: olgram/utils/permissions.py:41
+#: zhugram/utils/permissions.py:41
 msgid "Владелец бота ограничил доступ к этому функционалу 😞"
 msgstr "Власник бота обмежив доступ до цього функціоналу 😞"
 
-#: olgram/utils/permissions.py:53
+#: zhugram/utils/permissions.py:53
 msgid "Владелец бота ограничил доступ к этому функционалу😞"
 msgstr "Власник бота обмежив доступ до цього функціоналу 😞"
 
@@ -776,14 +770,6 @@ msgstr "(Пере) запустити бота"
 msgid "Политика конфиденциальности"
 msgstr "Політика конфіденційності"
 
-#~ msgid ""
-#~ "\n"
-#~ "\n"
-#~ "Этот бот создан с помощью @OlgramBot"
-#~ msgstr ""
-#~ "\n"
-#~ "\n"
-#~ "Цей бот створено за допомогою @OlgramBot"
 
 #: server/custom.py
 msgid ""
@@ -811,7 +797,7 @@ msgid ""
 msgstr ""
 "У цьому боті немає масової розсилки повідомлень. Якщо раніше її було ввімкнено, ваш ідентифікатор користувача міг залишитися в базі даних"
 
-#: olgram/commands/bots.py
+#: zhugram/commands/bots.py
 msgid ""
 "Напишите мне в личные сообщения: анонимные администраторы для меня неразличимы"
 msgstr ""
@@ -845,27 +831,27 @@ msgstr "Не вдалося змінити повідомлення в кори�
 msgid "Не удалось удалить сообщение у пользователя"
 msgstr "Не вдалося видалити повідомлення в користувача"
 
-#: olgram/commands/bot_actions.py
+#: zhugram/commands/bot_actions.py
 msgid "Сначала привяжите бота к группе: меню бота → Чат"
 msgstr "Спочатку прив'яжіть бота до групи: меню бота → Чат"
 
-#: olgram/commands/bot_actions.py
+#: zhugram/commands/bot_actions.py
 msgid "Бот не видит эту группу. Добавьте его в группу ещё раз"
 msgstr "Бот не бачить цю групу. Додайте його до групи ще раз"
 
-#: olgram/commands/bot_actions.py
+#: zhugram/commands/bot_actions.py
 msgid "Включите темы в настройках группы и попробуйте ещё раз"
 msgstr "Увімкніть теми в налаштуваннях групи та спробуйте ще раз"
 
-#: olgram/commands/bot_actions.py
+#: zhugram/commands/bot_actions.py
 msgid "Сделайте бота администратором группы с правом управлять темами"
 msgstr "Зробіть бота адміністратором групи з правом керувати темами"
 
-#: olgram/commands/menu.py
+#: zhugram/commands/menu.py
 msgid "Темы"
 msgstr "Теми"
 
-#: olgram/commands/menu.py
+#: zhugram/commands/menu.py
 msgid "Темы: <b>{0}</b>"
 msgstr "Теми: <b>{0}</b>"
 
@@ -893,6 +879,10 @@ msgstr "Команда /close працює лише в темі користув
 msgid "Не удалось закрыть тему. Проверьте, что у бота есть право управлять темами"
 msgstr "Не вдалося закрити тему. Перевірте, що бот має право керувати темами"
 
-#: olgram/commands/bots.py
-msgid "Не удалось подключить бота к серверу. Попробуйте прислать токен ещё раз через минуту. Если не поможет, напишите администратору Olgram: возможно, Telegram не принимает адрес сервера"
-msgstr "Не вдалося під'єднати бота до сервера. Спробуйте надіслати токен ще раз за хвилину. Якщо не допоможе, напишіть адміністратору Olgram: можливо, Telegram не приймає адресу сервера"
+#: zhugram/commands/bots.py
+msgid "Не удалось подключить бота к серверу. Попробуйте прислать токен ещё раз через минуту. Если не поможет, напишите администратору Zhugram: возможно, Telegram не принимает адрес сервера"
+msgstr "Не вдалося під'єднати бота до сервера. Спробуйте надіслати токен ще раз за хвилину. Якщо не допоможе, напишіть адміністратору Zhugram: можливо, Telegram не приймає адресу сервера"
+
+#: zhugram/settings.py
+msgid "\n\nЭтот бот создан с помощью Zhugram"
+msgstr "\n\nЦей бот створено за допомогою Zhugram"

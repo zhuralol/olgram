@@ -1,4 +1,4 @@
-# Hosting your own Olgram
+# Hosting your own Zhugram
 
 ## What you need
 
@@ -7,7 +7,7 @@
 - A domain name whose A record points to the server. If the domain also has an
   AAAA record, it must point to the same server.
 - Ports 80 and 443 open to the internet and not used by another program.
-- A new bot from [@BotFather](https://t.me/BotFather). It becomes your Olgram, the
+- A new bot from [@BotFather](https://t.me/BotFather). It becomes your Zhugram, the
   bot in which people add their feedback bots.
 
 ## Install
@@ -23,7 +23,7 @@ docker compose up -d --build
 
 `example.env` explains every setting. Set `ADMIN_ID` unless strangers may add
 their bots too. You do not know your id yet? Start without it, send `/chatid` to
-your Olgram bot, put the number into `.env` and run `docker compose up -d`.
+your Zhugram bot, put the number into `.env` and run `docker compose up -d`.
 
 Keep a copy of `.env` in another place. Without `TOKEN_ENCRYPTION_KEY` the tokens
 of the bots cannot be read.
@@ -46,11 +46,11 @@ Access in front of this name: Telegram cannot log in.
 
 ```bash
 docker compose ps
-docker compose logs olgrambot
+docker compose logs zhugrambot
 ```
 
 Every container is `Up`, except `migrate`, which has done its work and is not
-listed. The log has `Run olgram polling`. Then, from any computer:
+listed. The log has `Run zhugram polling`. Then, from any computer:
 
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' -X POST https://YOUR_DOMAIN/health
@@ -77,7 +77,7 @@ writes to the bot:
       person; after you delete the topic, the next message creates a new one; `/close` closes the topic, and
       the next message of the person opens it again with its history
 - [ ] After `docker compose restart` everything still works, and the log of
-      `olgrambot` has `Webhooks: 1 updated, 0 not used, 0 failed`
+      `zhugrambot` has `Webhooks: 1 updated, 0 not used, 0 failed`
 
 ## Update
 
@@ -93,7 +93,7 @@ it would stop halfway and not go on. Make a backup first.
 
 ```bash
 mkdir -p backup && chmod 700 backup
-docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > backup/olgram.dump
+docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > backup/zhugram.dump
 ```
 
 Copy the file and `.env` to another machine. Redis only knows who wrote which
@@ -105,22 +105,22 @@ To restore into an empty installation, with the same `.env`:
 ```bash
 docker compose up -d postgres
 sleep 10
-docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < backup/olgram.dump
+docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < backup/zhugram.dump
 docker compose up -d --build
 ```
 
 **Never start a copy of the database on a second machine** while the first one
-works: at the start Olgram moves the webhooks of all bots to its own domain. If it
-happened, run `docker compose restart olgrambot` on the right server.
+works: at the start Zhugram moves the webhooks of all bots to its own domain. If it
+happened, run `docker compose restart zhugrambot` on the right server.
 
 ## If something is wrong
 
 | What you see | What to do |
 |---|---|
 | `migrate` failed | `docker compose logs migrate` |
-| `dependency olgram1 failed to start` | `docker compose logs olgram1`. Usually `BOT_TOKEN` is wrong or the server cannot reach `api.telegram.org`. Correct it and run `docker compose up -d` again |
-| `/addbot` cannot connect a bot | The log of `olgrambot` says why. `Failed to resolve host`: the name in `WEBHOOK_HOST` does not exist yet |
-| `Refused an update for bot N: no valid secret` again and again | `docker compose restart olgrambot` |
-| `Webhooks: ... N failed` | The log names the bots and the reasons. Restart `olgrambot` to try again |
+| `dependency zhugram1 failed to start` | `docker compose logs zhugram1`. Usually `BOT_TOKEN` is wrong or the server cannot reach `api.telegram.org`. Correct it and run `docker compose up -d` again |
+| `/addbot` cannot connect a bot | The log of `zhugrambot` says why. `Failed to resolve host`: the name in `WEBHOOK_HOST` does not exist yet |
+| `Refused an update for bot N: no valid secret` again and again | `docker compose restart zhugrambot` |
+| `Webhooks: ... N failed` | The log names the bots and the reasons. Restart `zhugrambot` to try again |
 | `Skipped update` or `Dropped an invalid update` | Telegram has added something new: update aiogram |
 | `ujson module not found`, `msgpack not installed` | Harmless |

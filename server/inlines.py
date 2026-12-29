@@ -5,7 +5,7 @@ from aiogram import Bot as AioBot
 from aiogram.enums import ChatMemberStatus
 from aiogram.types import ChatMemberRestricted, InlineQuery, InputTextMessageContent, InlineQueryResultArticle
 
-from olgram.models.models import Bot
+from zhugram.models.models import Bot
 from server.errors import describe
 import typing as ty
 

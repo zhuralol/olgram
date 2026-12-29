@@ -2,7 +2,7 @@ from tortoise.models import Model
 from tortoise import fields
 from uuid import uuid4
 from textwrap import dedent
-from olgram.settings import DatabaseSettings
+from zhugram.settings import DatabaseSettings
 from locales.locale import _
 
 

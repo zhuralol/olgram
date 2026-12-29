@@ -17,7 +17,7 @@ in the operators' supergroup, where the team can read the history, answer and di
 - Operators answer by typing in the topic, without using "reply".
 - A message starting with `!` is an internal comment and is never sent to the person.
 - Topics created by people are for discussion. Nothing in them is relayed.
-- Olgram runs on aiogram 3, with existing bots behaving as before.
+- Zhugram runs on aiogram 3, with existing bots behaving as before.
 
 ## Non-goals
 
@@ -64,7 +64,7 @@ run from an empty database and from a copy of an existing one.
 
 ### Behaviour to preserve
 
-- Every command, menu, dialog state and access check in `olgram/commands` and `AccessMiddleware`.
+- Every command, menu, dialog state and access check in `zhugram/commands` and `AccessMiddleware`.
 - Callback data strings, so buttons on existing messages keep working.
 - Webhook URLs (`/<bot code>`), so bots need no re-registration.
 - Redis key names, values and lifetimes, so replies to old messages still arrive.
@@ -186,7 +186,7 @@ The repository has no tests, so stage 1 begins with tests that describe current 
 - **Stage 1:** relay in private chats, groups and reply threads; bans, tags,
   edits, autoreply, languages, menus and access checks.
 - **Stage 2:** every rule above, especially `!`, albums, edits, concurrent first messages and fallback.
-- **Live check for each stage:** a separate test Olgram bot, feedback bot and
+- **Live check for each stage:** a separate test Zhugram bot, feedback bot and
   supergroup. Confirm Telegram's actual errors for deleted and closed topics
   before writing code that depends on them.
 

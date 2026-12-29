@@ -6,10 +6,10 @@ from aiogram import F, flags, types
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from textwrap import dedent
-from olgram.settings import OlgramSettings
+from zhugram.settings import ZhugramSettings
 from locales.locale import _
 
-from olgram.router import dp
+from zhugram.router import dp
 
 
 @dp.message(F.text, Command("start", ignore_case=True))
@@ -21,9 +21,8 @@ async def start(message: types.Message, state: FSMContext):
     await state.clear()
 
     await message.answer(dedent(_("""
-    Olgram Bot — это конструктор ботов обратной связи в Telegram. Подробнее \
-<a href="https://olgrambot.readthedocs.io">читайте здесь</a>. Следите за обновлениями \
-<a href="https://t.me/civsoc_it">здесь</a>.
+    Zhugram — это конструктор ботов обратной связи в Telegram. Подробнее \
+<a href="https://github.com/zhuralol/olgram/tree/main/docs/source">читайте здесь</a>.
 
     Используйте эти команды, чтобы управлять этим ботом:
 
@@ -41,10 +40,9 @@ async def help(message: types.Message, state: FSMContext):
     Команда /help
     """
     await message.answer(dedent(_("""
-    Читайте инструкции на нашем сайте https://olgrambot.readthedocs.io
-    Техническая поддержка: @civsocit_feedback_bot
+    Читайте инструкции: https://github.com/zhuralol/olgram/tree/main/docs/source
     Версия {0}
-    """)).format(OlgramSettings.version()))
+    """)).format(ZhugramSettings.version()))
 
 
 @dp.message(F.text, Command("chatid", ignore_case=True))

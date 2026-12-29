@@ -9,7 +9,7 @@ from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from redis.exceptions import LockError
 
 from locales.locale import _
-from olgram.models.models import Bot, GroupChat, PersonTopic
+from zhugram.models.models import Bot, GroupChat, PersonTopic
 from server.errors import describe, is_chat_not_found, is_not_modified, is_thread_closed, is_thread_missing
 from server.operators import side_job
 from server.storage import redis, remember_author

@@ -1,10 +1,10 @@
-"""Buttons under the messages of the Olgram bot.
+"""Buttons under the messages of the Zhugram bot.
 
 Callback data is written out in full: buttons sent by earlier versions stay in chats and must keep working.
 """
 import pytest
 
-from olgram.models.models import Bot, BotSecondMessage, BotStartMessage, DefaultAnswer, GroupChat, Promo, User
+from zhugram.models.models import Bot, BotSecondMessage, BotStartMessage, DefaultAnswer, GroupChat, Promo, User
 from tests.support.screen import is_true, menu_buttons, menu_text, popups, sent_texts
 from tests.support.stack import feed_constructor
 from tests.support.updates import callback, message, private_chat, user
@@ -73,7 +73,7 @@ async def test_options(tg, bot, is_promo):
     await press(f"menu:2:{bot.id}:settings:0")
 
     assert "Потоки сообщений</a>: <b>выключены</b>" in menu_text(tg)
-    assert ("Olgram подпись: <b>включена</b>" in menu_text(tg)) == is_promo
+    assert ("Zhugram подпись: <b>включена</b>" in menu_text(tg)) == is_promo
     back = ("<< Назад", f"menu:1:{bot.id}:0:0")
     assert menu_buttons(tg) == [
         [("Потоки сообщений", f"menu:3:{bot.id}:threads:0"),
@@ -83,7 +83,7 @@ async def test_options(tg, bot, is_promo):
         [("Рассылка", f"menu:3:{bot.id}:mailing:0"),
          ("Прерывать поток", f"menu:3:{bot.id}:thread_interrupt:0")],
         [("Теги", f"menu:3:{bot.id}:tags:0"), ("Темы", f"menu:3:{bot.id}:topics:0")],
-        [("Olgram подпись", f"menu:3:{bot.id}:olgram_text:0"), back] if is_promo else [back],
+        [("Zhugram подпись", f"menu:3:{bot.id}:olgram_text:0"), back] if is_promo else [back],
     ]
 
 

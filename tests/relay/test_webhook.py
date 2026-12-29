@@ -8,7 +8,7 @@ import pytest
 from aiogram.client.session import aiohttp as aiogram_session
 from aiohttp.test_utils import TestClient, TestServer
 
-from olgram.models.models import Bot, GroupChat
+from zhugram.models.models import Bot, GroupChat
 from server import custom, webhook
 from tests.support import stack
 from tests.support.updates import group, message, private_chat, user

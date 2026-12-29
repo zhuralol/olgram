@@ -2,8 +2,8 @@
 import pytest
 from aiogram.types import InlineKeyboardButton
 
-from olgram.utils.callback import MenuCallback, menu_data
-from olgram.utils.keyboard import Keyboard
+from zhugram.utils.callback import MenuCallback, menu_data
+from zhugram.utils.keyboard import Keyboard
 
 
 def btn(text):

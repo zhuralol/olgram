@@ -7,25 +7,25 @@ from contextlib import AsyncExitStack, suppress
 from aiogram.types import BotCommand, ErrorEvent
 from tortoise import Tortoise
 
-from olgram.models.models import Bot
-from olgram.router import bot, dp
-from olgram.settings import TORTOISE_ORM, DatabaseSettings, OlgramSettings
-from olgram.utils.permissions import AccessMiddleware
+from zhugram.models.models import Bot
+from zhugram.router import bot, dp
+from zhugram.settings import TORTOISE_ORM, DatabaseSettings, ZhugramSettings
+from zhugram.utils.permissions import AccessMiddleware
 from server.custom import close_redis, init_redis
 from server.errors import describe, hide_exception_texts
 
-import olgram.commands.menu  # noqa: F401
-import olgram.commands.bots  # noqa: F401
-import olgram.commands.start  # noqa: F401
-import olgram.commands.bot_actions  # noqa: F401
-import olgram.commands.info  # noqa: F401
-import olgram.commands.promo  # noqa: F401
-import olgram.commands.admin  # noqa: F401
+import zhugram.commands.menu  # noqa: F401
+import zhugram.commands.bots  # noqa: F401
+import zhugram.commands.start  # noqa: F401
+import zhugram.commands.bot_actions  # noqa: F401
+import zhugram.commands.info  # noqa: F401
+import zhugram.commands.promo  # noqa: F401
+import zhugram.commands.admin  # noqa: F401
 from locales.locale import _
 
 from server.server import start_server, update_webhooks
 
-_FINISH_TIMEOUT = 10  # секунд на завершение хендлеров Olgram при остановке, потом они отменяются
+_FINISH_TIMEOUT = 10  # секунд на завершение хендлеров Zhugram при остановке, потом они отменяются
 
 
 async def init_database():
@@ -34,11 +34,11 @@ async def init_database():
 
 async def log_error(event: ErrorEvent):
     """Без этого хендлера aiogram пишет в лог текст исключения целиком, а в нём может быть сообщение пользователя"""
-    logging.error("Update %s of Olgram failed: %s", event.update.update_id, describe(event.exception))
+    logging.error("Update %s of Zhugram failed: %s", event.update.update_id, describe(event.exception))
 
 
-async def init_olgram():
-    access = AccessMiddleware(OlgramSettings.admin_ids())
+async def init_zhugram():
+    access = AccessMiddleware(ZhugramSettings.admin_ids())
     dp.message.middleware(access)
     dp.callback_query.middleware(access)
     dp.errors.register(log_error)
@@ -77,7 +77,7 @@ def cancel_on_signals(task: asyncio.Task):
         loop.add_signal_handler(number, cancel)
 
 
-async def run(with_olgram: bool, with_server: bool):
+async def run(with_zhugram: bool, with_server: bool):
     """Работать до сигнала или до ошибки polling"""
     hide_exception_texts()
     DatabaseSettings.cryptor()  # с негодным ключом лучше не запускаться, чем не суметь добавить бота
@@ -90,16 +90,16 @@ async def run(with_olgram: bool, with_server: bool):
         resources.push_async_callback(bot.session.close)
         resources.push_async_callback(close_redis)
         await init_redis()
-        await init_olgram()
+        await init_zhugram()
 
         if with_server:
-            print("Run olgram server")
+            print("Run zhugram server")
             runner = await start_server()
             resources.push_async_callback(runner.cleanup)
-        if with_olgram:
-            print("Run olgram polling")
+        if with_zhugram:
+            print("Run zhugram polling")
             await bot.delete_webhook()  # иначе getUpdates не работает
-            # Боты, добавленные старой версией, зарегистрированы без секрета. Olgram работает, не дожидаясь их
+            # Боты, добавленные старой версией, зарегистрированы без секрета. Zhugram работает, не дожидаясь их
             resources.push_async_callback(cancel_and_wait, asyncio.create_task(update_webhooks(await Bot.all())))
             # allowed_updates=None: не менять настройку, которую помнит Telegram
             polling = asyncio.create_task(dp.start_polling(bot, allowed_updates=None, handle_signals=False,
@@ -112,14 +112,14 @@ async def run(with_olgram: bool, with_server: bool):
 
 
 def main():
-    parser = argparse.ArgumentParser("Olgram bot and feedback server")
+    parser = argparse.ArgumentParser("Zhugram bot and feedback server")
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--noserver", help="Не запускать сервер обратной связи, только сам Olgram", action="store_true")
-    group.add_argument("--onlyserver", help="Запустить только сервер обратной связи, без Olgram", action="store_true")
+    group.add_argument("--noserver", help="Не запускать сервер обратной связи, только сам Zhugram", action="store_true")
+    group.add_argument("--onlyserver", help="Запустить только сервер обратной связи, без Zhugram", action="store_true")
     args = parser.parse_args()
 
     with suppress(asyncio.CancelledError):  # остановка по сигналу
-        asyncio.run(run(with_olgram=not args.onlyserver, with_server=not args.noserver))
+        asyncio.run(run(with_zhugram=not args.onlyserver, with_server=not args.noserver))
 
 
 if __name__ == '__main__':

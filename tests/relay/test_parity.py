@@ -1,7 +1,7 @@
 """Details that a change of the aiogram version could alter. Most of these tests passed on aiogram 2.13 as well."""
 import pytest
 
-from olgram.models.models import BotSecondMessage
+from zhugram.models.models import BotSecondMessage
 from tests.support.updates import bot_user, group, message, private_chat, user
 
 GROUP_ID = -1001

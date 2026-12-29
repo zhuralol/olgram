@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from aiogram.types import ChatMemberAdministrator
 
-from olgram.models.models import PersonTopic
+from zhugram.models.models import PersonTopic
 from tests.support.screen import menu_text, popups
 from tests.support.stack import feed_constructor
 from tests.support.updates import callback, user
@@ -72,7 +72,7 @@ async def test_refused(tg, make_bot, group_id, chat, member, problem):
 @pytest.mark.parametrize("language", ["en", "uk", "zh"])
 def test_topic_texts_are_translated(language):
     root = Path(__file__).parents[2]
-    translate = gettext.translation("olgram", root / "locales", [language]).gettext
+    translate = gettext.translation("zhugram", root / "locales", [language]).gettext
     texts = {node.args[0].value for name in ("topics", "topic_replies", "operators")
              for node in ast.walk(ast.parse((root / "server" / f"{name}.py").read_text()))
              if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "_"}

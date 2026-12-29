@@ -1,7 +1,7 @@
 import pytest
 
-from olgram.settings import DatabaseSettings
-from olgram.utils.crypto import Cryptor
+from zhugram.settings import DatabaseSettings
+from zhugram.utils.crypto import Cryptor
 
 TOKEN = "123456789:AAAA-abc123_AbcdEFghijKLMnopqrstu12"
 
@@ -9,6 +9,13 @@ TOKEN = "123456789:AAAA-abc123_AbcdEFghijKLMnopqrstu12"
 def test_token_of_an_older_version_is_read():
     old = "ZoEMdeXFffNcGmTMoWGGdcSHEUqydDVf5jyy2OMHfdW12ZXLLRL9LTMoTWIywTPOFgb+MflkGwe38K5/V/FPHQ=="
     assert Cryptor("k").decrypt(old) == TOKEN
+
+
+def test_saved_tokens_stay_readable():
+    """If this fails, every bot in the database is lost: the key or the format has changed"""
+    saved = "v2:V1g8+cUBzmhinBo33Pfs7HbxjRn8BwFZa5xpKMpQQccGMtDpgaEK+88umredBvLTMkLNsa27shqGN3pA/Q=="
+    assert Cryptor("k").decrypt(saved) == TOKEN
+    assert Cryptor("k").encrypt(TOKEN) == saved
 
 
 def test_decryption_returns_the_original_token():

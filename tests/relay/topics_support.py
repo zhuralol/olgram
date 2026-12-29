@@ -1,5 +1,5 @@
 """Shared by the tests of topics."""
-from olgram.models.models import PersonTopic
+from zhugram.models.models import PersonTopic
 from tests.support.updates import bot_user, group, message, private_chat, user
 
 GROUP_ID = -1001

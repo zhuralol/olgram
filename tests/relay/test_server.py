@@ -3,7 +3,7 @@ import aiohttp
 import pytest
 from aiohttp.test_utils import unused_port
 
-from olgram.settings import ServerSettings
+from zhugram.settings import ServerSettings
 from server import server
 from server.server import register_token, start_server, unregister_token, update_webhooks
 

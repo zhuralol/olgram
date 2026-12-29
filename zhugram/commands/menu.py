@@ -2,17 +2,17 @@ import logging
 import re
 from collections import Counter
 from io import BytesIO
-from olgram.router import bot as olgram_bot, dp
+from zhugram.router import bot as zhugram_bot, dp
 from datetime import datetime, timedelta, timezone
 from aiogram import F, types
-from olgram.models.models import Bot, User, DefaultAnswer, BotStartMessage, BotSecondMessage
+from zhugram.models.models import Bot, User, DefaultAnswer, BotStartMessage, BotSecondMessage
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from textwrap import dedent
-from olgram.utils.callback import MenuCallback, menu_data
-from olgram.utils.keyboard import Keyboard
-from olgram.utils.mix import edit_or_create, button_text_limit, wrap, send_stored_message
-from olgram.commands import bot_actions
+from zhugram.utils.callback import MenuCallback, menu_data
+from zhugram.utils.keyboard import Keyboard
+from zhugram.utils.mix import edit_or_create, button_text_limit, wrap, send_stored_message
+from zhugram.commands import bot_actions
 from server.errors import describe
 from locales.locale import _
 
@@ -55,7 +55,7 @@ async def send_bots_menu(chat_id: int, user_id: int, call=None):
     user = await User.get_or_none(telegram_id=user_id)
     bots = await Bot.filter(owner=user)
     if not bots:
-        await olgram_bot.send_message(chat_id, dedent(_("""
+        await zhugram_bot.send_message(chat_id, dedent(_("""
         У вас нет добавленных ботов.
 
         Отправьте команду /addbot, чтобы добавить бот.
@@ -74,7 +74,7 @@ async def send_bots_menu(chat_id: int, user_id: int, call=None):
     if call:
         await edit_or_create(call, text, keyboard.markup())
     else:
-        await olgram_bot.send_message(chat_id, text, reply_markup=keyboard.markup())
+        await zhugram_bot.send_message(chat_id, text, reply_markup=keyboard.markup())
 
 
 async def send_chats_menu(bot: Bot, call: types.CallbackQuery):
@@ -116,7 +116,7 @@ async def send_chats_menu(bot: Bot, call: types.CallbackQuery):
         text = dedent(_("""
         Этот бот не добавлен в чаты, поэтому все сообщения будут приходить вам в бот.
         Чтобы подключить чат — добавьте бот @{0} в чат, откройте это меню ещё раз и выберите добавленный чат.
-        Если ваш бот состоял в групповом чате до того, как его добавили в Olgram - удалите бота из чата и добавьте
+        Если ваш бот состоял в групповом чате до того, как его добавили в Zhugram - удалите бота из чата и добавьте
         снова.
         """)).format(bot.name)
     else:
@@ -170,8 +170,7 @@ async def send_bot_menu(bot: Bot, call: types.CallbackQuery):
     await edit_or_create(call, dedent(_("""
     Управление ботом @{0}.
 
-    Если у вас возникли вопросы по настройке бота, то посмотрите нашу справку /help или напишите нам
-    @civsocit_feedback_bot
+    Если у вас возникли вопросы по настройке бота, то посмотрите нашу справку /help
     """)).format(bot.name), reply_markup=keyboard.markup())
 
 
@@ -242,7 +241,7 @@ async def send_bot_settings_menu(bot: Bot, call: types.CallbackQuery):
     is_promo = await bot.is_promo()
     if is_promo:
         keyboard.insert(
-            types.InlineKeyboardButton(text=_("Olgram подпись"),
+            types.InlineKeyboardButton(text=_("Zhugram подпись"),
                                        callback_data=menu_data(level=3, bot_id=bot.id, operation="olgram_text",
                                                                chat=empty))
         )
@@ -261,20 +260,20 @@ async def send_bot_settings_menu(bot: Bot, call: types.CallbackQuery):
     mailing_turn = _("включена") if bot.enable_mailing else _("выключена")
     tags_turn = _("включены") if bot.enable_tags else _("выключены")
     text = dedent(_("""
-    <a href="https://olgrambot.readthedocs.io/ru/latest/options.html#threads">Потоки сообщений</a>: <b>{0}</b>
-    <a href="https://olgrambot.readthedocs.io/ru/latest/options.html#user-info">Данные пользователя</a>: <b>{1}</b>
-    <a href="https://olgrambot.readthedocs.io/ru/latest/options.html#antiflood">Антифлуд</a>: <b>{2}</b>
-    <a href="https://olgrambot.readthedocs.io/ru/latest/options.html#always_second_message">Автоответчик всегда</a>: <b>{3}</b>
-    <a href="https://olgrambot.readthedocs.io/ru/latest/options.html#thread_interrupt">Прерывать поток</a>: <b>{4}</b>
-    <a href="https://olgrambot.readthedocs.io/ru/latest/options.html#mailing">Рассылка</a>: <b>{5}</b>
+    <a href="https://github.com/zhuralol/olgram/blob/main/docs/source/options.rst#threads">Потоки сообщений</a>: <b>{0}</b>
+    <a href="https://github.com/zhuralol/olgram/blob/main/docs/source/options.rst#user-info">Данные пользователя</a>: <b>{1}</b>
+    <a href="https://github.com/zhuralol/olgram/blob/main/docs/source/options.rst#antiflood">Антифлуд</a>: <b>{2}</b>
+    <a href="https://github.com/zhuralol/olgram/blob/main/docs/source/options.rst#always_second_message">Автоответчик всегда</a>: <b>{3}</b>
+    <a href="https://github.com/zhuralol/olgram/blob/main/docs/source/options.rst#thread_interrupt">Прерывать поток</a>: <b>{4}</b>
+    <a href="https://github.com/zhuralol/olgram/blob/main/docs/source/options.rst#mailing">Рассылка</a>: <b>{5}</b>
     Теги: <b>{6}</b>
     """)).format(thread_turn, info_turn, antiflood_turn, enable_always_second_message, thread_interrupt,  # noqa: E501
                  mailing_turn, tags_turn)
     text += _("Темы: <b>{0}</b>").format(_("включены") if bot.enable_topics else _("выключены")) + "\n"
 
     if is_promo:
-        olgram_turn = _("включена") if bot.enable_olgram_text else _("выключена")
-        text += _("Olgram подпись: <b>{0}</b>").format(olgram_turn)
+        zhugram_turn = _("включена") if bot.enable_olgram_text else _("выключена")
+        text += _("Zhugram подпись: <b>{0}</b>").format(zhugram_turn)
 
     await edit_or_create(call, text, reply_markup=keyboard.markup(), parse_mode="HTML")
 
@@ -345,7 +344,7 @@ async def send_bot_text_menu(bot: Bot, call: ty.Optional[types.CallbackQuery] = 
     if call:
         await edit_or_create(call, text, keyboard.markup(), parse_mode="HTML")
     else:
-        await olgram_bot.send_message(chat_id, text, reply_markup=keyboard.markup(), parse_mode="HTML")
+        await zhugram_bot.send_message(chat_id, text, reply_markup=keyboard.markup(), parse_mode="HTML")
 
 
 async def send_bot_mailing_menu(bot: Bot, call: ty.Optional[types.CallbackQuery] = None,
@@ -369,13 +368,13 @@ async def send_bot_mailing_menu(bot: Bot, call: ty.Optional[types.CallbackQuery]
     if call:
         await edit_or_create(call, text, keyboard.markup(), parse_mode="HTML")
     else:
-        await olgram_bot.send_message(chat_id, text, reply_markup=keyboard.markup(), parse_mode="HTML")
+        await zhugram_bot.send_message(chat_id, text, reply_markup=keyboard.markup(), parse_mode="HTML")
 
 
 async def _download(file_id: str) -> ty.Optional[bytes]:
     buffer = BytesIO()
     try:
-        await olgram_bot.download(file_id, buffer, timeout=5)
+        await zhugram_bot.download(file_id, buffer, timeout=5)
     except Exception as err:
         logging.error("Error downloading file: %s", describe(err))
         return None
@@ -399,7 +398,7 @@ async def mailing_text_received(message: types.Message, state: FSMContext):
         content_type = types.ContentType.PHOTO  # в таком сообщении есть и обычная фотография, рассылается она
 
     # Файл мог остаться от предыдущего сообщения
-    mailing_data = {"mailing_content_type": content_type, "mailing_olgram_file_id": None}
+    mailing_data = {"mailing_content_type": content_type, "mailing_zhugram_file_id": None}
     content = None
 
     if content_type == types.ContentType.TEXT:
@@ -421,13 +420,13 @@ async def mailing_text_received(message: types.Message, state: FSMContext):
         if obj.file_size and obj.file_size > 4194304:
             return await message.answer(_("Слишком большой файл (4 Мб максимум)"))
 
-        mailing_data["mailing_olgram_file_id"] = obj.file_id
+        mailing_data["mailing_zhugram_file_id"] = obj.file_id
         mailing_data["mailing_file_name"] = getattr(obj, "file_name", None)
         content = await _download(obj.file_id)
         if content is None:
             return await message.answer(_("Не удалось загрузить файл (слишком большой размер?)"))
     # Сам файл в диалоге не хранится: диалоги живут в памяти, и завершать их никто не обязан
-    preview = await send_stored_message({**mailing_data, "mailing_data": content}, olgram_bot, message.chat.id)
+    preview = await send_stored_message({**mailing_data, "mailing_data": content}, zhugram_bot, message.chat.id)
     await state.update_data(mailing_data)
 
     keyboard = Keyboard(row_width=1)
@@ -441,10 +440,10 @@ async def mailing_text_received(message: types.Message, state: FSMContext):
                                                            chat=empty))
     )
 
-    await olgram_bot.send_message(message.chat.id,
-                                  reply_parameters=types.ReplyParameters(message_id=preview.message_id),
-                                  text="Вы уверены, что хотите разослать это сообщение всем пользователям?",
-                                  reply_markup=keyboard.markup())
+    await zhugram_bot.send_message(message.chat.id,
+                                   reply_parameters=types.ReplyParameters(message_id=preview.message_id),
+                                   text="Вы уверены, что хотите разослать это сообщение всем пользователям?",
+                                   reply_markup=keyboard.markup())
 
 
 async def send_bot_statistic_menu(bot: Bot, call: ty.Optional[types.CallbackQuery] = None,
@@ -469,7 +468,7 @@ async def send_bot_statistic_menu(bot: Bot, call: ty.Optional[types.CallbackQuer
     if call:
         await edit_or_create(call, text, keyboard.markup(), parse_mode="HTML")
     else:
-        await olgram_bot.send_message(chat_id, text, reply_markup=keyboard.markup(), parse_mode="HTML")
+        await zhugram_bot.send_message(chat_id, text, reply_markup=keyboard.markup(), parse_mode="HTML")
 
 
 async def send_bot_second_text_menu(bot: Bot, call: ty.Optional[types.CallbackQuery] = None,
@@ -533,7 +532,7 @@ async def send_bot_second_text_menu(bot: Bot, call: ty.Optional[types.CallbackQu
     if call:
         await edit_or_create(call, text, keyboard.markup(), parse_mode="HTML")
     else:
-        await olgram_bot.send_message(chat_id, text, reply_markup=keyboard.markup(), parse_mode="HTML")
+        await zhugram_bot.send_message(chat_id, text, reply_markup=keyboard.markup(), parse_mode="HTML")
 
 
 async def send_bot_templates_menu(bot: Bot, call: ty.Optional[types.CallbackQuery] = None,
@@ -570,7 +569,7 @@ async def send_bot_templates_menu(bot: Bot, call: ty.Optional[types.CallbackQuer
     if call:
         await edit_or_create(call, text, keyboard.markup(), parse_mode="HTML")
     else:
-        await olgram_bot.send_message(chat_id, text, reply_markup=keyboard.markup(), parse_mode="HTML")
+        await zhugram_bot.send_message(chat_id, text, reply_markup=keyboard.markup(), parse_mode="HTML")
 
 
 @dp.message(StateFilter("wait_start_text"), TEXT_BUT_NOT_COMMAND)
@@ -706,8 +705,8 @@ async def callback(call: types.CallbackQuery, callback_data: MenuCallback, state
                 if not await bot.mailing_users:
                     return await call.answer(_("Нет пользователей для рассылки"))
 
-                if mailing_data.get("mailing_olgram_file_id"):
-                    mailing_data["mailing_data"] = await _download(mailing_data["mailing_olgram_file_id"])
+                if mailing_data.get("mailing_zhugram_file_id"):
+                    mailing_data["mailing_data"] = await _download(mailing_data["mailing_zhugram_file_id"])
                     if mailing_data["mailing_data"] is None:
                         return await call.answer(_("Не удалось загрузить файл (слишком большой размер?)"),
                                                  show_alert=True)

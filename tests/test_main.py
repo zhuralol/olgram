@@ -16,7 +16,7 @@ from tests.support.updates import callback, message, private_chat, user
 _SCRIPT = """
 import sys
 from tests.support.stack import redirect_telegram
-from olgram.settings import ServerSettings
+from zhugram.settings import ServerSettings
 import main
 
 base_url, port, *sys.argv[1:] = sys.argv[1:]
@@ -75,7 +75,7 @@ async def test_starts_and_stops(tg, database, mode, has_polling, has_server, sto
         output, errors = await asyncio.wait_for(process.communicate(), timeout=10)
 
     assert (process.returncode, errors.decode()) == (0, "")
-    assert ("Run olgram polling" in output.decode(), "Run olgram server" in output.decode()) == \
+    assert ("Run zhugram polling" in output.decode(), "Run zhugram server" in output.decode()) == \
         (has_polling, has_server)
     assert len(tg.of("deleteWebhook")) == len(tg.of("getUpdates")) == int(has_polling)
     assert not await _answers(port)
@@ -83,7 +83,7 @@ async def test_starts_and_stops(tg, database, mode, has_polling, has_server, sto
 
 
 async def test_undecodable_update_is_skipped(tg, database):
-    """Telegram may add something that aiogram does not know yet. It must not stop Olgram for everyone"""
+    """Telegram may add something that aiogram does not know yet. It must not stop Zhugram for everyone"""
     text = "my secret 123456789:" + "A" * 35
     known = message(user(3), private_chat(3), "/mybots")
     unknown = message(user(2), private_chat(2), text, forward_origin={"type": "new", "date": 1})
@@ -124,7 +124,7 @@ async def test_admin_id_limits_access(tg, database):
 
 
 @pytest.mark.parametrize("mode, is_updated", [([], True), (["--noserver"], True), (["--onlyserver"], False)])
-async def test_olgram_updates_webhooks_at_start(tg, database, make_bot, mode, is_updated):
+async def test_zhugram_updates_webhooks_at_start(tg, database, make_bot, mode, is_updated):
     bot = await make_bot()
     tg.respond("getWebhookInfo", {"url": f"https://example.org:443/{bot.code}", "has_custom_certificate": False,
                                   "pending_update_count": 0})
@@ -150,7 +150,7 @@ async def test_stops_while_webhooks_are_updated(tg, database, make_bot):
     tg.hold("getUpdates")
     async with _running(tg, unused_port(), "--noserver") as process:
         await tg.wait_for("getWebhookInfo", timeout=20)
-        await tg.wait_for("getUpdates", timeout=10)  # Olgram works meanwhile
+        await tg.wait_for("getUpdates", timeout=10)  # Zhugram works meanwhile
 
         process.send_signal(signal.SIGTERM)
         _, errors = await asyncio.wait_for(process.communicate(), timeout=10)

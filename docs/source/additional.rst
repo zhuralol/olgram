@@ -1,28 +1,10 @@
 Дополнительно
 =============
 
-Донаты
-----------------
-
-На аренду сервера для этого проекта
-
-Bitcoin:
-    ``bc1qlq7cm5chc8flr3fy8ewk967aknq3dwmxtwn9hl``
-
-Litecoin:
-    ``ltc1qxajsvz0lw44aa5nytuch8cp2g8x7a4cdase4y7``
-
-Monero:
-    ``84ymMfpw3vxFxsgmYbFURMiZLgQCmhKsZNiZiqZRbpH2WRka2UDjyDVZpX8XH1cZ9d5EghvPXrF5hEuzvK5NvHGE8za4Gmk``
-
-Ton:
-    ``UQAsOnpVb7nwHn-xUxA8719Jx0udWG47kfMDFwiwgMXmMwxs``
-
 Как убрать "Этот бот создан с помощью ..."
-----------------
-За донат на ЛЮБУЮ сумму мы выдаём промо-код, с помощью которого можно выключить эту подпись для всех ботов,
-привязанных к вашему аккаунту.
-Напишите нам на `@civsocit_feedback_bot <https://t.me/civsocit_feedback_bot>`_.
+------------------------------------------
+Администратор сервера (``SUPERVISOR_ID``) может создать промо-код командой ``/newpromo``. С ним в опциях бота появляется
+кнопка, которая выключает эту подпись.
 
 
 История изменений

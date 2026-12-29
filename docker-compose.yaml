@@ -1,12 +1,12 @@
 # Настройки берутся из файла .env, его образец - example.env. Инструкция: docs/hosting.md
-x-olgram: &olgram
+x-zhugram: &zhugram
   build: .
-  image: olgram
+  image: zhugram
   pull_policy: never
   restart: unless-stopped
   stop_grace_period: 120s
   env_file: .env
-  environment: &olgram-environment
+  environment: &zhugram-environment
     POSTGRES_HOST: postgres
     REDIS_PATH: redis://redis
     WEBHOOK_PORT: 443
@@ -14,14 +14,14 @@ x-olgram: &olgram
   logging: &logging
     driver: json-file
     options: {max-size: 10m, max-file: "5"}
-  depends_on: &olgram-depends-on
+  depends_on: &zhugram-depends-on
     migrate:
       condition: service_completed_successfully
     redis:
       condition: service_healthy
 
 x-relay: &relay
-  <<: *olgram
+  <<: *zhugram
   command: --onlyserver
   healthcheck:
     test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 80), 2)"]
@@ -60,7 +60,7 @@ services:
       retries: 12
 
   migrate:
-    <<: *olgram
+    <<: *zhugram
     command: migrate
     restart: "no"
     depends_on:
@@ -69,14 +69,14 @@ services:
       redis:
         condition: service_healthy
 
-  olgram1:
+  zhugram1:
     <<: *relay
 
-  olgram2:
+  zhugram2:
     <<: *relay
 
-  olgrambot:
-    <<: *olgram
+  zhugrambot:
+    <<: *zhugram
     command: --noserver
 
   caddy:
@@ -93,9 +93,9 @@ services:
     networks: [internal, internet]
     logging: *logging
     depends_on:
-      olgram1:
+      zhugram1:
         condition: service_healthy
-      olgram2:
+      zhugram2:
         condition: service_healthy
 
 networks:

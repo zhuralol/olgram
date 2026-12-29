@@ -7,10 +7,10 @@ import typing as ty
 from aiogram import types
 from asyncio import sleep
 from datetime import datetime
-from olgram.utils.mix import send_stored_message, stored_file_id
+from zhugram.utils.mix import send_stored_message, stored_file_id
 from aiogram.exceptions import AiogramError, TelegramAPIError, TelegramRetryAfter
 from aiogram import Bot as AioBot
-from olgram.models.models import Bot, BotStartMessage, BotSecondMessage
+from zhugram.models.models import Bot, BotStartMessage, BotSecondMessage
 from server.errors import describe, is_person_gone, is_unreachable
 from server.server import unregister_token
 from locales.locale import _

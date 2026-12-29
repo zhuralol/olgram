@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from aiogram import types
 
-from olgram.settings import ServerSettings
+from zhugram.settings import ServerSettings
 from server.storage import redis
 
 WAIT_SECONDS = 1.5

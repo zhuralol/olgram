@@ -12,8 +12,8 @@ import typing as ty
 from aiogram import types
 from aiogram.exceptions import TelegramAPIError
 
-from olgram.models.models import Bot, GroupChat, PersonTopic
-from olgram.settings import ServerSettings
+from zhugram.models.models import Bot, GroupChat, PersonTopic
+from zhugram.settings import ServerSettings
 from server import topics
 from server.albums import Album
 from server.errors import describe, is_not_modified

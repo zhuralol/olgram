@@ -6,11 +6,11 @@
 from aiogram import F, types
 from aiogram.filters import Command, CommandObject
 from aiogram.fsm.context import FSMContext
-from olgram.models import models
+from zhugram.models import models
 from uuid import UUID
 
-from olgram.router import dp
-from olgram.settings import OlgramSettings
+from zhugram.router import dp
+from zhugram.settings import ZhugramSettings
 from locales.locale import _
 
 
@@ -20,7 +20,7 @@ async def new_promo(message: types.Message, state: FSMContext):
     Команда /newpromo
     """
 
-    if message.chat.id != OlgramSettings.supervisor_id():
+    if message.chat.id != ZhugramSettings.supervisor_id():
         await message.answer(_("Недостаточно прав"))
         return
 
@@ -36,7 +36,7 @@ async def del_promo(message: types.Message, state: FSMContext, command: CommandO
     Команда /delpromo
     """
 
-    if message.chat.id != OlgramSettings.supervisor_id():
+    if message.chat.id != ZhugramSettings.supervisor_id():
         await message.answer(_("Недостаточно прав"))
         return
 

@@ -8,7 +8,7 @@ from pathlib import Path
 # Assigned unconditionally: the tests erase the database and Redis they are pointed at.
 _REDIS_URL = "redis://localhost:6371/0"
 os.environ.update({
-    "BOT_TOKEN": "999:OLGRAM",
+    "BOT_TOKEN": "999:ZHUGRAM",
     "TOKEN_ENCRYPTION_KEY": "k" * 32,
     "O_LANG": "ru",
     "WEBHOOK_HOST": "example.org",
@@ -18,7 +18,7 @@ os.environ.update({
     "SUPERVISOR_ID": "",
     "POSTGRES_USER": "test_user",
     "POSTGRES_PASSWORD": "test_passwd",
-    "POSTGRES_DB": "olgram_test",
+    "POSTGRES_DB": "zhugram_test",
     "POSTGRES_HOST": "localhost:5401",
     "REDIS_PATH": _REDIS_URL,
 })
@@ -29,8 +29,8 @@ import redis  # noqa: E402
 from aiohttp.test_utils import TestClient, TestServer  # noqa: E402
 from tortoise import Tortoise  # noqa: E402
 
-from olgram.models.models import Bot, GroupChat, User  # noqa: E402
-from olgram.settings import TORTOISE_ORM  # noqa: E402
+from zhugram.models.models import Bot, GroupChat, User  # noqa: E402
+from zhugram.settings import TORTOISE_ORM  # noqa: E402
 from server import custom  # noqa: E402
 from tests.support import stack  # noqa: E402
 from tests.support.fake_telegram import FakeTelegram  # noqa: E402
@@ -42,8 +42,8 @@ _KEPT_TABLES = ("aerich", "_custom_meta_info")  # filled by the migrations
 async def _recreate_database():
     connection = await asyncpg.connect("postgres://test_user:test_passwd@localhost:5401/postgres")
     try:
-        await connection.execute("DROP DATABASE IF EXISTS olgram_test WITH (FORCE)")
-        await connection.execute("CREATE DATABASE olgram_test")
+        await connection.execute("DROP DATABASE IF EXISTS zhugram_test WITH (FORCE)")
+        await connection.execute("CREATE DATABASE zhugram_test")
     finally:
         await connection.close()
 

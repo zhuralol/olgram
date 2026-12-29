@@ -7,7 +7,7 @@ services:
     environment:
       - POSTGRES_USER=test_user
       - POSTGRES_PASSWORD=test_passwd
-      - POSTGRES_DB=olgram
+      - POSTGRES_DB=zhugram
     ports:
       - '127.0.0.1:5400:5432'
     volumes:

@@ -4,7 +4,7 @@ import asyncio
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
-from olgram.models.models import GroupChat
+from zhugram.models.models import GroupChat
 from server import custom, webhook
 from tests.support import stack
 from tests.support.updates import bot_user, edited, group, message, private_chat, user

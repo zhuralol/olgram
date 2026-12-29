@@ -15,7 +15,7 @@ from aiogram.utils.token import TokenValidationError
 from aiohttp import web
 from pydantic import ValidationError
 
-from olgram.models.models import Bot
+from zhugram.models.models import Bot
 from server.custom import build_dispatcher
 from server.errors import describe
 

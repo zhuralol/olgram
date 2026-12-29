@@ -5,8 +5,8 @@ from datetime import datetime, timedelta, timezone
 from aiogram import types
 from redis.asyncio import BlockingConnectionPool, Redis
 
-from olgram.models.models import Bot
-from olgram.settings import ServerSettings
+from zhugram.models.models import Bot
+from zhugram.settings import ServerSettings
 
 # A relay waits for Redis rather than fails: a message whose author was not saved cannot be answered
 _REDIS_CONNECTIONS = 50

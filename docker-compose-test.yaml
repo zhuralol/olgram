@@ -5,7 +5,7 @@ services:
     environment:
       - POSTGRES_USER=test_user
       - POSTGRES_PASSWORD=test_passwd
-      - POSTGRES_DB=olgram_test
+      - POSTGRES_DB=zhugram_test
     ports:
       - '127.0.0.1:5401:5432'
   redis:

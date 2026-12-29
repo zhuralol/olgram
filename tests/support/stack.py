@@ -28,11 +28,11 @@ def webhook_headers(bot) -> dict:
 
 
 async def feed_constructor(update: dict) -> None:
-    """Pass an update to the Olgram bot, as polling does"""
+    """Pass an update to the Zhugram bot, as polling does"""
     # Imported here so that relay tests do not depend on the constructor
-    from olgram.router import bot, dp
+    from zhugram.router import bot, dp
     for name in _CONSTRUCTOR_MODULES:
-        importlib.import_module(f"olgram.commands.{name}")
+        importlib.import_module(f"zhugram.commands.{name}")
 
     try:
         await dp.feed_update(bot, Update.model_validate(update, context={"bot": bot}))
@@ -41,22 +41,22 @@ async def feed_constructor(update: dict) -> None:
 
 
 def forget_dialogs() -> None:
-    """Drop the dialog states of the Olgram bot: they live in memory, shared by all tests"""
-    from olgram.router import dp
+    """Drop the dialog states of the Zhugram bot: they live in memory, shared by all tests"""
+    from zhugram.router import dp
     dp.storage.storage.clear()
 
 
 def dialogs() -> list[dict]:
-    """What the dialogs of the Olgram bot remember"""
-    from olgram.router import dp
+    """What the dialogs of the Zhugram bot remember"""
+    from zhugram.router import dp
     return [record.data for record in dp.storage.storage.values()]
 
 
 @contextmanager
 def limited_access(admin_ids):
-    """Inside the block only `admin_ids` may use the Olgram bot, as with ADMIN_ID set in main.py"""
-    from olgram.router import dp
-    from olgram.utils.permissions import AccessMiddleware
+    """Inside the block only `admin_ids` may use the Zhugram bot, as with ADMIN_ID set in main.py"""
+    from zhugram.router import dp
+    from zhugram.utils.permissions import AccessMiddleware
 
     middleware = AccessMiddleware(admin_ids)
     observers = [dp.message, dp.callback_query]

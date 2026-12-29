@@ -13,10 +13,10 @@ from .settings import BotSettings
 _logger = logging.getLogger(__name__)
 
 
-class _OlgramSession(AiohttpSession):
+class _ZhugramSession(AiohttpSession):
     """
     Пропускает обновления, которые aiogram не понимает (например, Telegram добавил что-то новое). Иначе aiogram
-    запрашивал бы их снова и снова, и Olgram не работал бы ни у кого
+    запрашивал бы их снова и снова, и Zhugram не работал бы ни у кого
     """
 
     def __init__(self):
@@ -43,9 +43,9 @@ def _known_or_empty(update: dict) -> dict:
         return update
     except ValidationError as err:
         first = err.errors(include_url=False, include_context=False, include_input=False)[0]
-        _logger.error("Skipped update %s of Olgram: %s at %s", update["update_id"], first["type"], first["loc"])
+        _logger.error("Skipped update %s of Zhugram: %s at %s", update["update_id"], first["type"], first["loc"])
         return {"update_id": update["update_id"]}
 
 
-bot = Bot(BotSettings.token(), session=_OlgramSession())
+bot = Bot(BotSettings.token(), session=_ZhugramSession())
 dp = Dispatcher(storage=MemoryStorage())

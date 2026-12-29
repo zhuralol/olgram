@@ -1,7 +1,7 @@
 """Every kind of message, in every setup: what reaches the operators, and that they can answer it."""
 import pytest
 
-from olgram.models.models import MailingUser
+from zhugram.models.models import MailingUser
 from tests.support.updates import bot_user, group, message, private_chat, user
 from tests.support.wait import eventually
 

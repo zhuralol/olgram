@@ -7,8 +7,8 @@ from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from tortoise.expressions import F
 
 from locales.locale import _, translators
-from olgram.models.models import BannedUser, Bot
-from olgram.settings import ServerSettings
+from zhugram.models.models import BannedUser, Bot
+from zhugram.settings import ServerSettings
 from server.errors import is_message_error, is_unreachable
 from server.language import language_base
 from server.storage import copy_key, find_author, redis, tag_key

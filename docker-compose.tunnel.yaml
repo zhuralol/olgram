@@ -8,9 +8,9 @@ services:
   postgres: *no-updates
   redis: *no-updates
   migrate: *no-updates
-  olgram1: *no-updates
-  olgram2: *no-updates
-  olgrambot: *no-updates
+  zhugram1: *no-updates
+  zhugram2: *no-updates
+  zhugrambot: *no-updates
   caddy:
     <<: *no-updates
     ports: !override

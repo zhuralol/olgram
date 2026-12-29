@@ -1,4 +1,4 @@
-"""What a person sees in the chat with the Olgram bot, read from the recorded calls."""
+"""What a person sees in the chat with the Zhugram bot, read from the recorded calls."""
 from __future__ import annotations
 
 import json

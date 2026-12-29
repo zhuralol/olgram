@@ -1,7 +1,7 @@
 """/addbot: a person sends a token and gets a feedback bot."""
 import pytest
 
-from olgram.models.models import Bot
+from zhugram.models.models import Bot
 from tests.support.screen import is_true, sent_texts
 from tests.support.stack import dialogs, feed_constructor
 from tests.support.updates import group, message, private_chat, user

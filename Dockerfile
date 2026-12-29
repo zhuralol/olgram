@@ -11,7 +11,7 @@ RUN poetry install --no-interaction --no-ansi --only main --no-root
 
 COPY . /app
 RUN for language in zh uk en; do \
-      msgfmt --use-fuzzy locales/$language/LC_MESSAGES/olgram.po -o locales/$language/LC_MESSAGES/olgram.mo || exit 1; \
+      msgfmt --use-fuzzy locales/$language/LC_MESSAGES/zhugram.po -o locales/$language/LC_MESSAGES/zhugram.mo || exit 1; \
     done
 
 
@@ -22,8 +22,8 @@ ENV PYTHONUNBUFFERED=1 PATH="/app/.venv/bin:$PATH"
 WORKDIR /app
 COPY --from=build /app /app
 
-RUN useradd --system --no-create-home olgram
-USER olgram
+RUN useradd --system --no-create-home zhugram
+USER zhugram
 
 EXPOSE 80
 

@@ -3,8 +3,8 @@ from uuid import uuid4
 
 import pytest
 
-from olgram.models.models import Bot, DefaultAnswer, Promo, User
-from olgram.settings import OlgramSettings
+from zhugram.models.models import Bot, DefaultAnswer, Promo, User
+from zhugram.settings import ZhugramSettings
 from tests.support.screen import sent_texts
 from tests.support.stack import feed_constructor
 from tests.support.updates import message, private_chat, user
@@ -15,7 +15,7 @@ OWNER_ID = 100
 
 @pytest.fixture(autouse=True)
 def supervisor(monkeypatch):
-    monkeypatch.setattr(OlgramSettings, "supervisor_id", lambda: SUPERVISOR_ID)
+    monkeypatch.setattr(ZhugramSettings, "supervisor_id", lambda: SUPERVISOR_ID)
 
 
 async def write(text, person_id=SUPERVISOR_ID):

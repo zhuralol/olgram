@@ -3,7 +3,7 @@ import asyncio
 
 import pytest
 
-from olgram.models.models import BannedUser, PersonTopic
+from zhugram.models.models import BannedUser, PersonTopic
 from server.topic_replies import parse_command
 from tests.relay.topics_support import (FORUM, GROUP_ID, OPERATOR, PERSON_ID, THREAD, bot_message, from_person,
                                         in_topic, make_topic, photo)

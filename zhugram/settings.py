@@ -5,7 +5,7 @@ import logging
 from functools import lru_cache
 from datetime import timedelta
 import typing as ty
-from olgram.utils.crypto import Cryptor
+from zhugram.utils.crypto import Cryptor
 
 load_dotenv()
 
@@ -21,7 +21,7 @@ class AbstractSettings(ABC):
         return parameter_v
 
 
-class OlgramSettings(AbstractSettings):
+class ZhugramSettings(AbstractSettings):
     @classmethod
     def max_bots_per_user(cls) -> int:
         """
@@ -91,7 +91,7 @@ class ServerSettings(AbstractSettings):
 
     @classmethod
     def append_text(cls) -> str:
-        return "\n\nЭтот бот создан с помощью @OlgramBot"
+        return "\n\nЭтот бот создан с помощью Zhugram"
 
     @classmethod
     @lru_cache
@@ -113,7 +113,7 @@ class BotSettings(AbstractSettings):
     @lru_cache
     def token(cls) -> str:
         """
-        Токен olgram бота
+        Токен zhugram бота
         :return:
         """
         return cls._get_env("BOT_TOKEN")
@@ -158,7 +158,7 @@ TORTOISE_ORM = {
                                f'@{DatabaseSettings.host()}/{DatabaseSettings.database_name()}'},
     "apps": {
         "models": {
-            "models": ["olgram.models.models", "aerich.models"],
+            "models": ["zhugram.models.models", "aerich.models"],
             "default_connection": "default",
         },
     },

@@ -1,11 +1,11 @@
-"""Migrations of olgram/migrations/custom.py, which aerich cannot express."""
+"""Migrations of zhugram/migrations/custom.py, which aerich cannot express."""
 from datetime import timedelta
 
 import pytest
 from tortoise import Tortoise
 
-from olgram.migrations.custom import migrate, upgrade_2
-from olgram.models.models import MetaInfo
+from zhugram.migrations.custom import migrate, upgrade_2
+from zhugram.models.models import MetaInfo
 
 
 @pytest.fixture

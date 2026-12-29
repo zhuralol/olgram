@@ -6,10 +6,10 @@ from aiogram import Bot as AioBot
 from aiogram.exceptions import TelegramAPIError, TelegramNetworkError, TelegramRetryAfter, TelegramServerError
 from aiogram.types import BotCommand, FSInputFile
 from aiogram.utils.token import TokenValidationError
-from olgram.models.models import Bot
+from zhugram.models.models import Bot
 from aiohttp import web
 import ssl
-from olgram.settings import ServerSettings
+from zhugram.settings import ServerSettings
 from locales.locale import _
 from .errors import describe, is_unreachable
 from .webhook import create_app
@@ -75,7 +75,7 @@ async def update_webhooks(bots: ty.List[Bot]) -> None:
 
 
 async def _update_webhook(bot: Bot) -> ty.Optional[bool]:
-    """True - обновлён, None - бот больше не работает с Olgram, False - не получилось"""
+    """True - обновлён, None - бот больше не работает с Zhugram, False - не получилось"""
     for attempt in range(1, _ATTEMPTS + 1):
         try:
             async with AioBot(bot.decrypted_token()) as a_bot:
@@ -92,7 +92,7 @@ async def _update_webhook(bot: Bot) -> ty.Optional[bool]:
                 return None
             is_temporary = isinstance(err, (TelegramNetworkError, TelegramServerError, TelegramRetryAfter))
             if not is_temporary or attempt == _ATTEMPTS:
-                logger.error("Failed to update the webhook of bot %s, restart Olgram to try again: %s",
+                logger.error("Failed to update the webhook of bot %s, restart Zhugram to try again: %s",
                              bot.id, describe(err))
                 return False
             await asyncio.sleep(err.retry_after if isinstance(err, TelegramRetryAfter) else _RETRY_DELAY)

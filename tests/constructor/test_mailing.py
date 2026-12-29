@@ -1,13 +1,13 @@
 """A mailing to everyone who wrote to a feedback bot."""
 import pytest
 
-from olgram.models.models import MailingUser
+from zhugram.models.models import MailingUser
 from tests.support.screen import menu_buttons, popups, sent_texts
 from tests.support.stack import dialogs, feed_constructor
 from tests.support.updates import callback, message, private_chat, user
 
 OWNER_ID = 100
-OLGRAM_TOKEN = "999:OLGRAM"
+ZHUGRAM_TOKEN = "999:ZHUGRAM"
 BOT_TOKEN = "1000:AAA"
 
 
@@ -28,7 +28,7 @@ async def write(text=None, **extra):
 
 
 def mailed(tg, method):
-    """Calls made by the feedback bot, without the preview that Olgram shows to the owner"""
+    """Calls made by the feedback bot, without the preview that Zhugram shows to the owner"""
     return [call for call in tg.of(method) if call.token == BOT_TOKEN]
 
 
@@ -80,7 +80,7 @@ async def test_photo_is_uploaded_once(tg, bot):
                                        {"file_id": "incoming", "file_unique_id": "i", "width": 90, "height": 90}])
     await press(bot, "go_go_mailing", level=3)
 
-    [preview] = [call for call in tg.of("sendPhoto") if call.token == OLGRAM_TOKEN]
+    [preview] = [call for call in tg.of("sendPhoto") if call.token == ZHUGRAM_TOKEN]
     assert preview.params["chat_id"] == str(OWNER_ID)
     [first, second] = mailed(tg, "sendPhoto")
     assert first.uploads == {"photo": b"picture"}
@@ -106,7 +106,7 @@ async def test_location_is_sent_to_everyone(tg, bot):
     await write(location={"latitude": 40.5, "longitude": 44.25})
     await press(bot, "go_go_mailing", level=3)
 
-    [preview] = [call for call in tg.of("sendLocation") if call.token == OLGRAM_TOKEN]
+    [preview] = [call for call in tg.of("sendLocation") if call.token == ZHUGRAM_TOKEN]
     calls = mailed(tg, "sendLocation")
     assert sorted(call.params["chat_id"] for call in calls) == ["7", "8"]
     assert {(call.params["latitude"], call.params["longitude"]) for call in [preview, *calls]} == {("40.5", "44.25")}

@@ -1,7 +1,7 @@
 import asyncio
 from tortoise import Tortoise
-from olgram.migrations.custom import migrate
-from olgram.settings import DatabaseSettings
+from zhugram.migrations.custom import migrate
+from zhugram.settings import DatabaseSettings
 
 
 async def main():

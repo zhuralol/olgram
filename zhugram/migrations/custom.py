@@ -2,8 +2,8 @@
 
 from redis.asyncio import Redis
 from tortoise import transactions, Tortoise
-from olgram.settings import TORTOISE_ORM, ServerSettings
-from olgram.models.models import MetaInfo, Bot
+from zhugram.settings import TORTOISE_ORM, ServerSettings
+from zhugram.models.models import MetaInfo, Bot
 import logging
 
 
