@@ -92,3 +92,23 @@ async def test_anonymous_admins_are_sent_to_the_private_chat(tg, make_bot, comma
 
     assert sent_texts(tg) == ["Напишите мне в личные сообщения: анонимные администраторы для меня неразличимы"]
     assert not any(dialogs())
+
+
+@pytest.mark.parametrize("method, description, code", [
+    ("setWebhook", "Bad Request: bad webhook: Failed to resolve host: No address associated with hostname", 400),
+    ("deleteWebhook", "Internal Server Error", 500),
+    ("setMyCommands", "Too Many Requests", 429),
+])
+async def test_bot_that_cannot_be_connected_is_not_kept(tg, method, description, code):
+    await write("/addbot")
+    tg.fail(method, description, code=code, parameters={"retry_after": 5} if code == 429 else None)
+    await write(TOKEN)
+
+    [answer] = sent_texts(tg)[1:]
+    assert answer.startswith("Не удалось подключить бота к серверу")
+    assert not await Bot.exists()
+    assert tg.of("deleteWebhook")[-1].token == TOKEN  # nothing is left at Telegram either
+
+    await write(TOKEN)  # the dialog goes on
+    assert sent_texts(tg)[-1].startswith("Бот добавлен!")
+    assert await Bot.exists()

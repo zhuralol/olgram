@@ -13,8 +13,8 @@ from textwrap import dedent
 from olgram.models.models import Bot, User
 from olgram.settings import OlgramSettings, BotSettings
 from olgram.commands.menu import TEXT_BUT_NOT_COMMAND, send_bots_menu
-from server.errors import is_unreachable
-from server.server import register_token
+from server.errors import describe, is_unreachable
+from server.server import register_token, unregister_token
 from locales.locale import _
 
 from olgram.router import dp
@@ -102,6 +102,11 @@ async def bot_added(message: types.Message, state: FSMContext):
         Такой бот уже есть в базе данных
         """)))
 
+    async def on_connection_error():
+        await message.answer(_("Не удалось подключить бота к серверу. Попробуйте прислать токен ещё раз через минуту. "
+                               "Если не поможет, напишите администратору Olgram: возможно, Telegram не принимает "
+                               "адрес сервера"))
+
     if not token:
         return await on_invalid_token()
 
@@ -128,9 +133,18 @@ async def bot_added(message: types.Message, state: FSMContext):
     except IntegrityError:
         return await on_duplication_bot()
 
-    if not await register_token(bot):
+    try:
+        is_registered = await register_token(bot)
+    except TelegramAPIError as err:
+        logger.error("Failed to connect bot %s: %s", bot.id, describe(err))
+        is_registered = False
+    if not is_registered:
         await bot.delete()
-        return await on_unknown_error()
+        try:
+            await unregister_token(token)  # вебхук мог успеть установиться
+        except TelegramAPIError:
+            pass
+        return await on_connection_error()
 
     await message.answer(_("Бот добавлен! Список ваших ботов: /mybots"))
     await state.clear()

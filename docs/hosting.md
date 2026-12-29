@@ -119,6 +119,7 @@ happened, run `docker compose restart olgrambot` on the right server.
 |---|---|
 | `migrate` failed | `docker compose logs migrate` |
 | `dependency olgram1 failed to start` | `docker compose logs olgram1`. Usually `BOT_TOKEN` is wrong or the server cannot reach `api.telegram.org`. Correct it and run `docker compose up -d` again |
+| `/addbot` cannot connect a bot | The log of `olgrambot` says why. `Failed to resolve host`: the name in `WEBHOOK_HOST` does not exist yet |
 | `Refused an update for bot N: no valid secret` again and again | `docker compose restart olgrambot` |
 | `Webhooks: ... N failed` | The log names the bots and the reasons. Restart `olgrambot` to try again |
 | `Skipped update` or `Dropped an invalid update` | Telegram has added something new: update aiogram |

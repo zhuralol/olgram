@@ -896,3 +896,7 @@ msgstr "The /close command works only in a person's topic"
 #: server/topic_replies.py
 msgid "Не удалось закрыть тему. Проверьте, что у бота есть право управлять темами"
 msgstr "Could not close the topic. Check that the bot has the right to manage topics"
+
+#: olgram/commands/bots.py
+msgid "Не удалось подключить бота к серверу. Попробуйте прислать токен ещё раз через минуту. Если не поможет, напишите администратору Olgram: возможно, Telegram не принимает адрес сервера"
+msgstr "Could not connect the bot to the server. Try sending the token again in a minute. If that does not help, tell the Olgram administrator: Telegram may be refusing the server address"
