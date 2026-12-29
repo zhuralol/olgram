@@ -1,0 +1,6 @@
+# HTTPS ends at Cloudflare, and cloudflared connects here over HTTP
+:80 {
+	reverse_proxy olgram1:80 olgram2:80 {
+		lb_try_duration 10s
+	}
+}

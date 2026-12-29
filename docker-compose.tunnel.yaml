@@ -1,0 +1,19 @@
+# For a server behind a Cloudflare Tunnel (cloudflared): no open ports and no certificate. See docs/hosting.md
+# Turned on in .env: COMPOSE_FILE=docker-compose.yaml:docker-compose.tunnel.yaml
+x-no-updates: &no-updates
+  labels:
+    com.centurylinklabs.watchtower.enable: "false"  # Watchtower must not restart the database by itself
+
+services:
+  postgres: *no-updates
+  redis: *no-updates
+  migrate: *no-updates
+  olgram1: *no-updates
+  olgram2: *no-updates
+  olgrambot: *no-updates
+  caddy:
+    <<: *no-updates
+    ports: !override
+      - "127.0.0.1:${TUNNEL_PORT:-8090}:80"
+    volumes: !override
+      - ./caddy/Caddyfile.tunnel:/etc/caddy/Caddyfile:ro

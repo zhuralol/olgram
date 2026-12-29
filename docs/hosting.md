@@ -28,6 +28,20 @@ your Olgram bot, put the number into `.env` and run `docker compose up -d`.
 Keep a copy of `.env` in another place. Without `TOKEN_ENCRYPTION_KEY` the tokens
 of the bots cannot be read.
 
+## Behind a Cloudflare Tunnel
+
+If `cloudflared` runs on the server, no port has to be open, and Cloudflare takes
+care of the certificate. Before the start add to `.env`:
+
+```bash
+COMPOSE_FILE=docker-compose.yaml:docker-compose.tunnel.yaml
+```
+
+Then add a public hostname to the tunnel (Cloudflare dashboard → Zero Trust →
+Networks → Tunnels): the name from `WEBHOOK_HOST`, service `HTTP`, URL
+`localhost:8090`. `TUNNEL_PORT` in `.env` sets another port. Do not put Cloudflare
+Access in front of this name: Telegram cannot log in.
+
 ## Check
 
 ```bash
